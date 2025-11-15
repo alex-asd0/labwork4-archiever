@@ -1,0 +1,2 @@
+add_subdirectory(argparser)
+add_subdirectory(hamming)
