@@ -5,26 +5,6 @@
 #include <cstring>
 
 namespace arg_operations {
-constexpr const char kUnnamedArgumentError[] = "no name for argument";
-constexpr const char kUnuniqueArgumentNameError[] = "not unique name for argument\n";
-
-void AllocateMemory(nargparse::ArgumentParser& parser) {
-    if (parser.size < parser.capacity) {
-        return;
-    }
-
-    namespace argum = nargparse::argument;
-    argum::Argument* args = parser.args;
-
-    parser.capacity *= 2;
-    argum::Argument* new_args = new argum::Argument[parser.capacity];
-
-    for (int i = 0; i < parser.size; ++i) {
-        new_args[i] = args[i];
-    }
-    delete[] args;
-    parser.args = new_args;
-}
 
 char* CopyChar(const char* name) {
     if (name == nullptr) {
@@ -37,8 +17,8 @@ char* CopyChar(const char* name) {
 
 bool IsUnique(const nargparse::ArgumentParser& parser,
 const nargparse::argument::Argument& arg) {
-    for (int i = 0; i < parser.size; ++i) {
-        nargparse::argument::Argument& arg2 = parser.args[i];
+    for (int i = 0; i < parser.GetSize(); ++i) {
+        const nargparse::argument::Argument arg2 = parser.GetArgs()[i];
         if (arg.name && arg2.name && std::strcmp(arg.name, arg2.name) == 0
 
         || arg.short_name && arg2.short_name 
@@ -56,41 +36,6 @@ bool IsNamed(const nargparse::argument::Argument& arg) {
     return arg.name || arg.short_name || arg.full_name;
 }
 
-void Add(
-    nargparse::ArgumentParser& parser,
-    nargparse::argument::Argument& arg,
-    const char* name, const char* short_name, 
-    const char* full_name, const char* description
-) {
-    arg.name = CopyChar(name);
-    arg.short_name = CopyChar(short_name);
-    arg.full_name = CopyChar(full_name);
-    arg.description = CopyChar(description);
-
-    if (!IsNamed(arg)) {
-        throw kUnnamedArgumentError;
-    }
-
-    if (!IsUnique(parser, arg)) {
-        throw kUnuniqueArgumentNameError;
-    }
-    arg_operations::AllocateMemory(parser);
-
-
-    parser.args[parser.size++] = arg;
-    namespace argum = nargparse::argument;
-    if (parser.args[parser.size - 1].type == argum::ArgumentType::kInt) {
-        parser.args[parser.size - 1].values.ints = new int[1];
-    }
-    else if (parser.args[parser.size - 1].type == argum::ArgumentType::kFloat) {
-        parser.args[parser.size - 1].values.floats = new float[1];
-    }
-    else if (parser.args[parser.size - 1].type == argum::ArgumentType::kChars) {
-        parser.args[parser.size - 1].values.chars = new char*[1];
-        parser.args[parser.size - 1].values.chars[0] = 
-        new char[parser.max_char_arg_length];
-    }
-}
 
 void Free(nargparse::argument::Argument& arg) {
     delete[] arg.name;
@@ -105,16 +50,16 @@ void Free(nargparse::argument::Argument& arg) {
 }
 
 namespace status{
-bool IsRequired(nargparse::argument::Argument& arg) {
+bool IsRequired(const nargparse::argument::Argument& arg) {
     return (arg.values_mode == nargparse::ArgumentValuesMode::kNargsOneOrMore
     || arg.values_mode == nargparse::ArgumentValuesMode::kNargsRequired);
 }
 
-bool IsMissed(nargparse::argument::Argument& arg) {
+bool IsMissed(const nargparse::argument::Argument& arg) {
     return (IsRequired(arg) && !arg.written);
 }
 
-bool IsManyValues(nargparse::argument::Argument& arg) {
+bool IsManyValues(const nargparse::argument::Argument& arg) {
     if (arg.values_mode == nargparse::ArgumentValuesMode::kNargsOneOrMore
     || arg.values_mode == nargparse::ArgumentValuesMode::kNargsZeroOrMore) {
         return true;
@@ -141,7 +86,7 @@ void Free(nargparse::argument::Argument& arg) {
     }
 }
 
-void AllocateMemory(nargparse::ArgumentParser& parser,
+void AllocateMemory(const nargparse::ArgumentParser& parser,
     nargparse::argument::Argument& arg, void* values
 ) {
     if (arg.values.size < arg.values.capacity) {
@@ -157,7 +102,7 @@ void AllocateMemory(nargparse::ArgumentParser& parser,
     } else {
         arg.values.chars = new char*[arg.values.capacity];
         for (int i = 0; i < arg.values.capacity; ++i) {
-            arg.values.chars[i] = new char[parser.max_char_arg_length];
+            arg.values.chars[i] = new char[parser.GetMaxArgLength()];
         }
     }
 
@@ -183,8 +128,9 @@ void AllocateMemory(nargparse::ArgumentParser& parser,
     }
 }
 
-void Add(nargparse::ArgumentParser& parser,
+void Add(const nargparse::ArgumentParser& parser,
     nargparse::argument::Argument& arg, const void* value) {
+
     namespace argum = nargparse::argument;
     if (arg.type == argum::ArgumentType::kInt) {
         values::AllocateMemory(parser, arg, arg.values.ints);
@@ -205,9 +151,10 @@ void Add(nargparse::ArgumentParser& parser,
 }
 
     
-int GetArgIndexByName(nargparse::ArgumentParser& parser, const char* name) {
-    for (int i = 0; i < parser.size; ++i) {
-        if (parser.args[i].name && std::strcmp(parser.args[i].name, name) == 0) {
+int GetArgIndexByName(const nargparse::ArgumentParser& parser, const char* name) {
+    const nargparse::argument::Argument* args = parser.GetArgs();
+    for (int i = 0; i < parser.GetSize(); ++i) {
+        if (args[i].name && std::strcmp(args[i].name, name) == 0) {
             return i;
         }
     }
@@ -215,14 +162,14 @@ int GetArgIndexByName(nargparse::ArgumentParser& parser, const char* name) {
 }
 
 int GetRepeatedArgumentIndex(
-    nargparse::ArgumentParser& parser, const char* name, int index
+    const nargparse::ArgumentParser& parser, const char* name, int index
 ) {
     int arg_index = GetArgIndexByName(parser, name);
 
     if (arg_index == -1) {
         return -1;
     }
-    nargparse::argument::Argument& arg = parser.args[arg_index];
+    const nargparse::argument::Argument& arg = parser.GetArgs()[arg_index];
     if (!status::IsManyValues(arg)) {
         return -1;
     }

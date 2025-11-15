@@ -61,8 +61,8 @@ bool IsString(const char* s, int max_length, nargparse::argument::Argument& arg)
 
 namespace parsing {
 int FindArgByName(nargparse::ArgumentParser& parser, const char* const name) {
-    for (int i = 0; i < parser.size; ++i) {
-        nargparse::argument::Argument& arg = parser.args[i];
+    for (int i = 0; i < parser.GetSize(); ++i) {
+        const nargparse::argument::Argument& arg = parser.GetArgs()[i];
         if (arg.short_name && std::strcmp(arg.short_name, name) == 0
         || arg.full_name && std::strcmp(arg.full_name, name) == 0) {
             return i;
@@ -72,11 +72,12 @@ int FindArgByName(nargparse::ArgumentParser& parser, const char* const name) {
 }
 
 int FindNextPositionalArg(nargparse::ArgumentParser& parser, int current_pos_arg) {
-    for (int i = current_pos_arg + 1; i < parser.size; ++i) {
-        if (!arg_operations::status::IsManyValues(parser.args[i]) && parser.args[i].written) {
+    for (int i = current_pos_arg + 1; i < parser.GetSize(); ++i) {
+        const nargparse::argument::Argument& arg = parser.GetArgs()[i];
+        if (!arg_operations::status::IsManyValues(arg) && arg.written) {
             continue;
         }
-        if (!parser.args[i].full_name && !parser.args[i].short_name) {
+        if (!arg.full_name && !arg.short_name) {
             return i;
         }
     }
@@ -84,10 +85,11 @@ int FindNextPositionalArg(nargparse::ArgumentParser& parser, int current_pos_arg
 }
 
 int FindArgByNameEqualSyntax(nargparse::ArgumentParser& parser, const char* s) {
-    for (int i = 0; i < parser.size; ++i) {
-        if (parser.args[i].full_name 
-            && (std::strstr(s, parser.args[i].full_name) 
-                || std::strstr(s, parser.args[i].short_name))) {
+    for (int i = 0; i < parser.GetSize(); ++i) {
+        const nargparse::argument::Argument& arg = parser.GetArgs()[i];
+        if (arg.full_name 
+            && (std::strstr(s, arg.full_name) 
+                || std::strstr(s, arg.short_name))) {
             return i;
         }
     }
@@ -145,7 +147,7 @@ bool ReadValueToArg(nargparse::ArgumentParser& parser,
         arg_operations::values::Add(parser, arg, &val);
     }
     else {
-        if (!check_types::IsString(char_val, parser.max_char_arg_length, arg)) {
+        if (!check_types::IsString(char_val, parser.GetMaxArgLength(), arg)) {
             return false;
         }
         const char* val = char_val;

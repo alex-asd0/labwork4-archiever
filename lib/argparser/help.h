@@ -16,13 +16,5 @@ namespace help {
     constexpr const char* kOptionalName =  "optional argument";
     constexpr const char* kZeroOrMoreName = "optional many values argument";
 
-    void AddInfo(const char* info, char* help, int& iter);
-
-    void AddTypeInfo(nargparse::argument::Argument& arg, char* help, int& iter);
-
-    void AddValuesModeInfo(nargparse::argument::Argument& arg, char* help, int& iter);
-
-    void AddNameInfo(nargparse::argument::Argument& arg, char* help, int& iter);
-
     void Generate(nargparse::ArgumentParser& parser);
 } // namespace help

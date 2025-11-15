@@ -52,75 +52,96 @@ struct Argument{
 };
 } // namespace argument
 
-struct ArgumentParser {
-    char* name;
+class ArgumentParser {
+private:
+    char* name_;
     
-    argument::Argument* args;
-    int capacity = 1;
-    int size = 0;
+    argument::Argument* args_;
+    int capacity_ = 1;
+    int size_ = 0;
     
-    size_t max_char_arg_length;
-    char help[kMaxHelpSize];
-};
+    size_t max_char_arg_length_;
+    char help_[kMaxHelpSize];
 
-ArgumentParser CreateParser(
-    const char* name, size_t max_char_arg_length=kBaseMaxCharArgLength
-);
+    void AllocateMemory();
 
-void AddFlag(
-    ArgumentParser& parser, const char* short_name, 
-    const char* full_name, bool* flag, const char* description=nullptr, 
-    bool default_value=false
-);
+    void Add(
+    argument::Argument& arg,
+    const char* name, const char* short_name, 
+    const char* full_name, const char* description
+    );
 
-void AddArgument(
-    ArgumentParser& parser, const char* short_name, const char* full_name,
-    int* value, const char* name=nullptr, ArgumentValuesMode values_mode=kNargsRequired, 
-    bool (*validate)(const int&)=nullptr, const char* description=nullptr
-);
+public:
+    ArgumentParser(const char* name, size_t max_arg_length=kBaseMaxCharArgLength);
 
-void AddArgument(
-    ArgumentParser& parser, const char* short_name, const char* full_name,
-    float* value, const char* name=nullptr, ArgumentValuesMode values_mode=kNargsRequired,
-    bool (*validate)(const float&)=nullptr, const char* description=nullptr
-);
+    ~ArgumentParser();
 
-void AddArgument(
-    ArgumentParser& parser, const char* short_name, const char* full_name,
-    char (*value)[], const char* name=nullptr, ArgumentValuesMode values_mode=kNargsRequired,
-    bool (*validate)(const char* const&)=nullptr, const char* description=nullptr
-);
+    const argument::Argument* GetArgs() const;
 
+    int GetSize() const;
 
-void AddArgument(
-    ArgumentParser& parser, int* value, const char* name,
-    ArgumentValuesMode values_mode=kNargsRequired, 
-    bool (*validate)(const int&)=nullptr, const char* description=nullptr
-);
+    int GetMaxArgLength() const;
+
+    void AddFlag(
+        const char* short_name, const char* full_name, bool* flag,
+    const char* description=nullptr, bool default_value=false
+    );
 
     void AddArgument(
-    ArgumentParser& parser, float* value, const char* name,
+    const char* short_name, const char* full_name,
+    int* value, const char* name=nullptr, 
     ArgumentValuesMode values_mode=kNargsRequired, 
-    bool (*validate)(const float&)=nullptr, const char* description=nullptr
-);
+    bool (*validate)(const int&)=nullptr, const char* description=nullptr
+    );
 
-void AddArgument(
-    ArgumentParser& parser, char (*value)[], const char* name,
-    ArgumentValuesMode values_mode=kNargsRequired, 
-    bool (*validate)(const char* const&)=nullptr, const char* description=nullptr
-);
+    void AddArgument(
+        const char* short_name, const char* full_name,
+        float* value, const char* name=nullptr, 
+        ArgumentValuesMode values_mode=kNargsRequired,
+        bool (*validate)(const float&)=nullptr, const char* description=nullptr
+    );
 
-void AddHelp(ArgumentParser& parser, char* help=nullptr);
+    void AddArgument(
+        const char* short_name, const char* full_name,
+        char (*value)[], const char* name=nullptr, 
+        ArgumentValuesMode values_mode=kNargsRequired,
+        bool (*validate)(const char* const&)=nullptr, const char* description=nullptr
+    );
 
-void PrintHelp(ArgumentParser& parser);
 
-bool Parse(ArgumentParser& parser, int argc, const char** argv);
+    void AddArgument(
+        int* value, const char* name,
+        ArgumentValuesMode values_mode=kNargsRequired, 
+        bool (*validate)(const int&)=nullptr, const char* description=nullptr
+    );
 
-bool Parse(ArgumentParser& parser, int argc, char** argv);
+        void AddArgument(
+        float* value, const char* name,
+        ArgumentValuesMode values_mode=kNargsRequired, 
+        bool (*validate)(const float&)=nullptr, const char* description=nullptr
+    );
 
-int GetRepeatedCount(ArgumentParser& parser, const char* name);
+    void AddArgument(
+        char (*value)[], const char* name,
+        ArgumentValuesMode values_mode=kNargsRequired, 
+        bool (*validate)(const char* const&)=nullptr, const char* description=nullptr
+    );
 
-bool GetRepeated(ArgumentParser& parser, const char* name, int index, void* value);
 
-void FreeParser(ArgumentParser& parser);
+    void AddHelp(char* help=nullptr);
+
+    void PrintHelp() const;
+
+    const char* GetHelp() const;
+
+    void ChangeHelp(int iter, const char* info);
+
+    bool Parse(int argc, const char** argv);
+
+    bool Parse(int argc, char** argv);
+
+    int GetRepeatedCount(const char* name);
+
+    bool GetRepeated(const char* name, int index, void* value);
+};
 } // namespace nargparse

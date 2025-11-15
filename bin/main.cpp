@@ -15,7 +15,7 @@ bool CheckFileExtension(const char* const& file) {
 	}
 
 	for (int i = len - 4; i < len; ++i) {
-		if (extension[i] != file[i]) {
+		if (extension[i - len + 4] != file[i]) {
 			return false;
 		}
 	}
@@ -27,7 +27,7 @@ bool CheckFileExtension(const char* const& file) {
 }
 
 int main(int argc, char* argv[]) {
-	nargparse::ArgumentParser parser = nargparse::CreateParser("parser", 500);
+	nargparse::ArgumentParser parser("parser", 500);
 	bool create = 0;
 	bool list = 0;
 	bool extract = 0;
@@ -37,28 +37,28 @@ int main(int argc, char* argv[]) {
 	char archieve[253];
 	char file[253];
 
-	nargparse::AddFlag(parser, "-c", "--create", &create);
-	nargparse::AddArgument(parser, "-f", "--file", &archieve, "file", 
+	parser.AddFlag("-c", "--create", &create);
+	parser.AddArgument("-f", "--file", &archieve, "file", 
 		nargparse::kNargsRequired, &CheckFileExtension);
-	nargparse::AddFlag(parser, "-l", "--list", &list);
-	nargparse::AddFlag(parser, "-x", "--extract", &extract);
-	nargparse::AddFlag(parser, "-a", "--apend", &append);
-	nargparse::AddFlag(parser, "-d", "--delete", &deleting);
-	nargparse::AddFlag(parser, "-A", "--concatenate", &concatenate);
+	parser.AddFlag("-l", "--list", &list);
+	parser.AddFlag("-x", "--extract", &extract);
+	parser.AddFlag("-a", "--apend", &append);
+	parser.AddFlag("-d", "--delete", &deleting);
+	parser.AddFlag("-A", "--concatenate", &concatenate);
 
-	nargparse::AddArgument(parser, &file, "files", nargparse::kNargsZeroOrMore);
+	parser.AddArgument(&file, "files", nargparse::kNargsZeroOrMore);
 
-	if (!nargparse::Parse(parser, argc, argv)) {
+	if (!parser.Parse(argc, argv)) {
 		std::cerr << "incorrect parameters\n";
 		return 1;
 	}
 	
-	if (!nargparse::GetRepeatedCount(parser, "files")) {
+	if (!parser.GetRepeatedCount("files")) {
 		if (create || append || deleting) {
 			return 1;
 		}
 	}
-	if (concatenate && nargparse::GetRepeatedCount(parser, "files") < 2) {
+	if (concatenate && parser.GetRepeatedCount("files") < 2) {
 		return 1;
 	}
 	return 0;
