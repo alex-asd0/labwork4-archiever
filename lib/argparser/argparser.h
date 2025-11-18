@@ -74,6 +74,8 @@ private:
 public:
     ArgumentParser(const char* name, size_t max_arg_length=kBaseMaxCharArgLength);
 
+    ArgumentParser(const ArgumentParser& other) = delete;
+
     ~ArgumentParser();
 
     const argument::Argument* GetArgs() const;

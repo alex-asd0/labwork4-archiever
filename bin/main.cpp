@@ -20,14 +20,12 @@ bool CheckFileExtension(const char* const& file) {
 		}
 	}
 
-	if (!std::filesystem::exists(file)) {
-		return false;
-	}
 	return true;
 }
 
 int main(int argc, char* argv[]) {
 	nargparse::ArgumentParser parser("parser", 500);
+	
 	bool create = 0;
 	bool list = 0;
 	bool extract = 0;
@@ -40,6 +38,7 @@ int main(int argc, char* argv[]) {
 	parser.AddFlag("-c", "--create", &create);
 	parser.AddArgument("-f", "--file", &archieve, "file", 
 		nargparse::kNargsRequired, &CheckFileExtension);
+
 	parser.AddFlag("-l", "--list", &list);
 	parser.AddFlag("-x", "--extract", &extract);
 	parser.AddFlag("-a", "--apend", &append);
@@ -60,6 +59,11 @@ int main(int argc, char* argv[]) {
 	}
 	if (concatenate && parser.GetRepeatedCount("files") < 2) {
 		return 1;
+	}
+
+	hamming::Archieve arch(archieve);
+	if (list) {
+		std::cout << arch.GetFilesNumber();
 	}
 	return 0;
 }
