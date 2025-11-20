@@ -4,7 +4,8 @@
 #include <cstddef>
 #include <vector>
 
-
+namespace bits{
+size_t BitToByteSize(long long bits);
 class Bits{
 private:
     std::vector<char> buff_;
@@ -16,12 +17,10 @@ private:
 
     int GetBitIndexInByte(long long ind) const;
 
-    size_t BitToByteSize(long long bits) const;
-
 public:
     Bits(char* buff, size_t size_bytes);
 
-    Bits(size_t size);
+    Bits(size_t size_bits);
 
     int GetBit(long long index) const;
 
@@ -42,4 +41,19 @@ public:
     void Concatenate(const Bits& bits);
 
     long long ToLl() const;
+
+    const std::vector<char>& GetData() const;
+
+    Bits GetCarry() const;
+
+    size_t GetSizeBit() const;
+
+    Bits ExtractFirstBits(size_t bits);
+
+    void AddByte(char byte);
+
+    void ComputeControls(size_t code);
+
+    Bits SetDataBits(size_t code);
 };
+} // namespace bits

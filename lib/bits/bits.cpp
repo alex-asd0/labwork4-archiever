@@ -6,6 +6,7 @@
 
 #include "bits.h"
 
+namespace bits{
 long long Bits::GetByteIndex(long long ind) const {
     if (ind >= size_bits_) {
         return -1;
@@ -20,7 +21,7 @@ int Bits::GetBitIndexInByte(long long ind) const {
     return ind % 8;
 }
 
-size_t Bits::BitToByteSize(long long bits) const {
+size_t BitToByteSize(long long bits) {
     return bits / 8 + ((bits % 8) > 0);
 }
 
@@ -32,9 +33,9 @@ Bits::Bits(char* buff, size_t size_bytes)
     std::strcpy(buff_.data(), buff);
 }
 
-Bits::Bits(size_t size)
-:size_bits_(size) {
-    size_bytes_ = BitToByteSize(size);
+Bits::Bits(size_t size_bits)
+:size_bits_(size_bits) {
+    size_bytes_ = BitToByteSize(size_bits);
     buff_ = std::vector<char>(size_bytes_, 0);
 }
 
@@ -111,14 +112,17 @@ Bits Bits::RemoveControls(int code) const {
 }
 
 void Bits::Concatenate(const Bits& bits) {
-    if (filled_ + bits.GetFilled() > size_bytes_ * 8) {
+    size_t old_size_bits = size_bits_;
+    if (size_bits_ + bits.GetSizeBit() > size_bytes_ * 8) {
         buff_.push_back(0); // либо всегда создавать рзамером на 1 больше
+        size_bytes_++;
+        size_bits_ += 8;
     }
-
-    for (long long i = 0; i < size_bits_; ++i) {
-        SetBit(i, GetBit(i + bits.GetFilled()));
+    
+    for (long long i = old_size_bits; i >= 0; --i) {
+        SetBit(i + bits.GetSizeBit(), GetBit(i));
     }
-    for (int j = 0; j < bits.GetFilled(); ++j) {
+    for (int j = 0; j < bits.GetSizeBit(); ++j) {
         SetBit(j, bits.GetBit(j));
     }
 }
@@ -133,3 +137,81 @@ long long Bits::ToLl() const {
     }
     return res;
 }
+
+const std::vector<char>& Bits::GetData() const {
+    return buff_;
+}
+
+Bits Bits::GetCarry() const {
+    size_t size = size_bits_ % 8;
+    Bits carry(size);
+    for (long long i = size_bits_ - size; i < size_bits_; ++i) {
+        carry.SetBit(i - size_bits_ + size, GetBit(i));
+    }
+    return carry;
+}
+
+size_t Bits::GetSizeBit() const {
+    return size_bits_;
+}
+
+Bits Bits::ExtractFirstBits(size_t bits) {
+    Bits res(bits);
+    for (size_t i = 0; i < bits / 8; ++i) {
+        res.AddByte(buff_[i]);
+    }
+    for (size_t i = 1; i <= bits % 8; ++i) {
+        res.Add(GetBit(bits / 8 * 8 + i));
+    }
+
+    for (size_t i = 0; i < size_bits_ - bits; ++i) {
+        SetBit(i, GetBit(i + bits));
+    }
+    for (size_t i = bits; i < size_bits_; ++i) {
+        SetBit(i, 0);
+    }
+    size_bits_ -= bits;
+    size_bytes_ = BitToByteSize(size_bits_);
+    return res;
+}
+
+void Bits::AddByte(char byte) {
+    for (int i = 0; i < 8; ++i) {
+        Add((byte >> i) & 1);
+    }
+}
+
+void Bits::ComputeControls(size_t code) {
+    size_t new_bit_ind = 1 << code;
+    int current_pow = code;
+    while (new_bit_ind >>= 1) {
+        --current_pow;
+        int bit = 0;
+
+        for (int j = new_bit_ind + 1; j < GetSizeBit(); ++j) {
+            if ((j >> current_pow) & 1) {
+                bit ^= GetBit(j);
+            }
+        }
+        SetBit(new_bit_ind, bit);
+    }
+}
+
+Bits Bits::SetDataBits(size_t code) {
+    Bits encoded(1 << code);
+
+    long long new_bit_ind = 1;
+    long long control_ind = 1;
+    size_t data_bits = (1 << code) - 1 - code;
+
+    // биты на места, которые не являются степенью 2
+    for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {
+        while (new_bit_ind == control_ind) {
+            ++new_bit_ind;
+            control_ind <<= 1;
+        }
+        encoded.SetBit(new_bit_ind, GetBit(j));
+    }
+    return encoded;
+}
+} // namespace bits
