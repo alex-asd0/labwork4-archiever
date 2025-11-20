@@ -51,7 +51,7 @@ int ReadInt(std::fstream& file) {
     int res = 0;
     int buf_size = sizeof(res);
     char buff[buf_size];
-    file.readsome(buff, buf_size);
+    file.readsome(buff, sizeof(buff));
 
     for (int i = 0; i < buf_size; ++i) {
         res <<= 8;
@@ -108,47 +108,24 @@ void Archieve::Encode(const std::string& name) {
         std::vector<char> padding(max_filename_length - name.size(), 0);
         file_.write(padding.data(), padding.size());
 
-        long long file_size = GetFileSize(name);
-        file_.write(reinterpret_cast<char*>(file_size), sizeof(file_size));
-
         const size_t data_bits = (1 << code_) - 1 - code_;
+
+        // TODO: computing file size
+        long long file_size = GetFileSize(name) * 8 / data_bits;
+        file_.write(reinterpret_cast<char*>(file_size), sizeof(file_size));
 
         bits::Bits carry(0);
         char buff[bits::BitToByteSize(data_bits)];
         size_t read = 0;
+
         while ((read = file.readsome(buff, sizeof(buff)))) {
             bits::Bits read_block(buff, read);
             read_block.Concatenate(carry);
+
             while (read_block.GetSizeBit() >= data_bits) {
                 bits::Bits data_block = read_block.ExtractFirstBits(data_bits);
-                bits::Bits encoded_block(1 << code_);
-
-                long long new_bit_ind = 1;
-                long long control_ind = 1;
-
-                // биты на места, которые не являются степенью 2
-                for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {
-                    while (new_bit_ind == control_ind) {
-                        ++new_bit_ind;
-                        control_ind <<= 1;
-                    }
-                    encoded_block.SetBit(new_bit_ind, data_block.GetBit(j));
-                    // new_byte |= ((buff[0] & (1 << j)) >> j) << new_bit_ind;
-                }
-
-                // new_bit_ind = 1 << code_;
-                // int current_pow = code_;
-                // while (new_bit_ind >>= 1) {
-                //     --current_pow;
-                //     int bit = 0;
-
-                //     for (int j = new_bit_ind + 1; j < encoded_block.GetSizeBit(); ++j) {
-                //         if ((j >> current_pow) & 1) {
-                //             bit ^= encoded_block.GetBit(j);
-                //         }
-                //     }
-                //     encoded_block.SetBit(new_bit_ind, bit);
-                // }
+                bits::Bits encoded_block = data_block.SetDataBits(code_);
+                
                 encoded_block.ComputeControls(code_);
 
                 const std::vector<char> ready_block = encoded_block.GetData();
@@ -157,7 +134,10 @@ void Archieve::Encode(const std::string& name) {
             carry = read_block;
         }
         if (carry.GetSizeBit()) {
-
+            carry = carry.SetDataBits(code_);
+            carry.ComputeControls(code_);
+            const std::vector<char> ready_block = carry.GetData();
+            file_.write(ready_block.data(), ready_block.size());
         }
     }
 }
@@ -173,19 +153,21 @@ long long ReadLl(std::fstream& stream) {
 
 
 void Archieve::Decode() {
+    ReadMeta();
+
     for (int i = 0; i < files_number_; ++i) {
         char filename[max_filename_length];
         file_.readsome(filename, max_filename_length);
         std::ofstream out(filename);
 
-        unsigned long long file_size = ReadLl(file_);
+        size_t file_size = ReadLl(file_);
         char buff[1 << (code_ - 3)];  // TODO: заифать для code_ < 3
         
         bits::Bits carry(0);
-        // читаем по блочку 2^r
+        // читаем по блочку 2^code_
         while (file_size > 0) {
             int read = file_.readsome(buff, sizeof(buff));
-            file_size -= read;
+            // file_size -= read;
             bits::Bits block(buff, read);
             
             bits::Bits syndrome(sizeof(long long) * 8);

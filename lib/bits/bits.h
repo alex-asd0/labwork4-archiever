@@ -55,5 +55,7 @@ public:
     void ComputeControls(size_t code);
 
     Bits SetDataBits(size_t code);
+
+    Bits ComputeSyndrome(size_t code);
 };
 } // namespace bits

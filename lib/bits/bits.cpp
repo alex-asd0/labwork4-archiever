@@ -202,9 +202,10 @@ Bits Bits::SetDataBits(size_t code) {
 
     long long new_bit_ind = 1;
     long long control_ind = 1;
-    size_t data_bits = (1 << code) - 1 - code;
 
-    // биты на места, которые не являются степенью 2
+    // для carry, когда на целый блок данных не хватает
+    size_t data_bits = std::min((1 << code) - 1 - code, size_bits_);
+
     for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {
         while (new_bit_ind == control_ind) {
             ++new_bit_ind;
@@ -213,5 +214,9 @@ Bits Bits::SetDataBits(size_t code) {
         encoded.SetBit(new_bit_ind, GetBit(j));
     }
     return encoded;
+}
+
+Bits Bits::ComputeSyndrome(size_t code) {
+    
 }
 } // namespace bits
