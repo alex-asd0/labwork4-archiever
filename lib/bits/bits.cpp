@@ -25,8 +25,9 @@ size_t BitToByteSize(long long bits) {
     return bits / 8 + ((bits % 8) > 0);
 }
 
-Bits::Bits(char* buff, size_t size_bytes) 
-:size_bytes_(size_bytes)
+Bits::Bits(char* buff, size_t size_bytes, int code) 
+:size_bytes_(size_bytes),
+code_(code)
 {
     buff_ = std::vector<char>(size_bytes, 0);
     size_bits_ = size_bytes_ * 8;
@@ -81,19 +82,23 @@ char Bits::TakeByte(int ind) {
 }
 
 std::vector<char> Bits::GetAllFilled() {
-    std::vector<char> bytes(filled_ / 8);
+    std::vector<char> bytes(size_bits_ / 8);
     for (int i = 0; i < bytes.size(); ++i) {
         bytes[i] = buff_[i];
         buff_[i] = 0;
     }
     // последний байт с возможным остатком
-    std::swap(buff_[0], buff_[GetByteIndex(filled_ - 1)]);
+    buff_[0] = buff_[GetByteIndex(size_bits_- 1)];
     
-    filled_ %= 8;
+    size_bits_ %= 8;
+    filled_ = size_bits_;
     return bytes;
 }
 
 Bits Bits::RemoveControls(int code) const {
+    if (code == 0) {
+        code = code_;
+    }
     long long control_index = 1;
 
     Bits bytes((1 << code) - code - 1);
@@ -116,8 +121,8 @@ void Bits::Concatenate(const Bits& bits) {
     if (size_bits_ + bits.GetSizeBit() > size_bytes_ * 8) {
         buff_.push_back(0); // либо всегда создавать рзамером на 1 больше
         size_bytes_++;
-        size_bits_ += 8;
     }
+    size_bits_ += bits.GetSizeBit();
     
     for (long long i = old_size_bits; i >= 0; --i) {
         SetBit(i + bits.GetSizeBit(), GetBit(i));
@@ -125,6 +130,7 @@ void Bits::Concatenate(const Bits& bits) {
     for (int j = 0; j < bits.GetSizeBit(); ++j) {
         SetBit(j, bits.GetBit(j));
     }
+    filled_ += bits.GetSizeBit();
 }
 
 long long Bits::ToLl() const {
@@ -217,6 +223,33 @@ Bits Bits::SetDataBits(size_t code) {
 }
 
 Bits Bits::ComputeSyndrome(size_t code) {
-    
+    if (code == 0) {
+        code = code_;
+    }
+    bits::Bits syndrome(sizeof(long long) * 8);
+
+    int power = code - 1;
+    for (
+        long long control_ind = (1 << power); control_ind > 0; 
+        control_ind >>= 1, --power
+    ) {
+        bool bit = 0;
+        for (
+            size_t bit_ind = control_ind; bit_ind < GetSizeBit() * 8; 
+            bit_ind += (1 << (power + 1))
+        ) {
+            for (long long bitbit = bit_ind; bitbit < bit_ind + (1 << power); ++bitbit) {
+                bit ^= GetBit(bitbit);
+            }
+        }
+        syndrome.SetBit(power, GetBit(control_ind) ^ bit);
+    }
+    return syndrome;
+}
+
+void Bits::SetBitSize(size_t size, int code) {
+    code_ = code;
+    size_bits_ = size;
+    size_bytes_ = BitToByteSize(size);
 }
 } // namespace bits

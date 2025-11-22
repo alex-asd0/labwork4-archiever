@@ -12,13 +12,14 @@ private:
     size_t size_bytes_;
     size_t size_bits_;
     size_t filled_ = 0;
+    int code_;
 
     long long GetByteIndex(long long ind) const;
 
     int GetBitIndexInByte(long long ind) const;
 
 public:
-    Bits(char* buff, size_t size_bytes);
+    Bits(char* buff, size_t size_bytes, int code=0);
 
     Bits(size_t size_bits);
 
@@ -36,7 +37,7 @@ public:
 
     std::vector<char> GetAllFilled();
 
-    Bits RemoveControls(int code) const;
+    Bits RemoveControls(int code=0) const;
 
     void Concatenate(const Bits& bits);
 
@@ -56,6 +57,8 @@ public:
 
     Bits SetDataBits(size_t code);
 
-    Bits ComputeSyndrome(size_t code);
+    Bits ComputeSyndrome(size_t code=0);
+
+    void SetBitSize(size_t size, int code);
 };
 } // namespace bits

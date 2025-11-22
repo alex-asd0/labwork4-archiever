@@ -152,8 +152,18 @@ long long ReadLl(std::fstream& stream) {
 }
 
 
+int ComputeControlsNum(size_t data_bits) {
+    int controls = 1;
+    while ((1 << controls) < data_bits + controls + 1) {
+        controls++;
+    }
+    return controls;
+}
+
+// все записано блоками 2^code => buff всегда будет заполнен
+// цель - найти кол-во нужных битов при кодировании с "остатком"
 void Archieve::Decode() {
-    ReadMeta();
+    const size_t data_bits = (1 << code_) - code_ - 1;
 
     for (int i = 0; i < files_number_; ++i) {
         char filename[max_filename_length];
@@ -165,46 +175,35 @@ void Archieve::Decode() {
         
         bits::Bits carry(0);
         // читаем по блочку 2^code_
-        while (file_size > 0) {
-            int read = file_.readsome(buff, sizeof(buff));
-            // file_size -= read;
-            bits::Bits block(buff, read);
-            
-            bits::Bits syndrome(sizeof(long long) * 8);
+        while (file_.readsome(buff, sizeof(buff))) {
 
-            int power = code_ - 1;
-            for (
-                long long control_bit_ind = (1 << power); 
-                control_bit_ind > 0; 
-                control_bit_ind >>= 1, --power
-            ) {
-                bool bit = 0;
-                for (
-                    long long bit_ind = control_bit_ind; 
-                    bit_ind < read * 8; 
-                    bit_ind += (1 << (power + 1))
-                ) {
-                    for (long long bitbit = bit_ind; bitbit < bit_ind + (1 << power); ++bitbit) {
-                        bit ^= block.GetBit(bitbit);
-                    }
-                }
-                syndrome.SetBit(power + 1, block.GetBit(control_bit_ind) ^ bit);
-                // syndrome |= (block.GetBit(j) ^ bit) << (power + 1);
+            bits::Bits block(buff, sizeof(buff), code_);
+            if ((file_size - data_bits) < 0) {
+                int code = ComputeControlsNum(file_size);
+                block.SetBitSize(file_size + code + 1, code);
             }
+
+            bits::Bits syndrome = block.ComputeSyndrome();
+
             if (syndrome.ToLl()) {
                 block.ChangeBit(syndrome.ToLl());
+                if (block.ComputeSyndrome().ToLl()) {
+                    throw "error: 2 broken bits\n";
+                }
             }
-            block = block.RemoveControls(code_);
+
+            block = block.RemoveControls();
             block.Concatenate(carry);
             std::vector<char> ready_block = block.GetAllFilled();
             carry = block;
-            
+
             out.write(ready_block.data(), ready_block.size());
+            file_size -= ready_block.size() * 8;
         }
-        if (carry.GetFilled()) {
-            char byte = carry.TakeByte();
-            out.write(&byte, 1);
-        }
+        // if (carry.GetSizeBit()) {
+        //     char byte = carry.TakeByte();
+        //     out.write(&byte, sizeof(byte));
+        // }
         out.close();
     }
 }
