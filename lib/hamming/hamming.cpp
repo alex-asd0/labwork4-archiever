@@ -86,7 +86,7 @@ long long GetFileSize(const std::string& name) {
 }
 
 void PrintBits(bits::Bits& bits) {
-    std::cout << "bits state: ";
+    // std::cout << "bits state: ";
    
     for (long long i = bits.GetSizeBit() - 1; i >= 0; --i) {
         std::cout << bits.GetBit(i);
@@ -118,33 +118,35 @@ void Archieve::Encode() {
 
         while ((read = file.readsome(buff, sizeof(buff)))) {
             bits::Bits read_block(buff, read);
-            std::cout << "reading\n";
-            PrintBits(read_block);
+            // std::cout << "reading\n";
+            // PrintBits(read_block);
             read_block.Concatenate(carry);
-            PrintBits(read_block);
-            std::cout << '\n';
+            // PrintBits(read_block);
+            // std::cout << '\n';
 
-            std::cout << "computing\n";
+            // std::cout << "computing\n";
             while (read_block.GetSizeBit() >= data_bits) {
                 bits::Bits data_block = read_block.ExtractFirstBits(data_bits);
+                // std::cout << "extracted ";PrintBits(data_block);
                 bits::Bits encoded_block = data_block.SetDataBits(code_);
-                PrintBits(encoded_block);
+                // std::cout << "seted    ";PrintBits(encoded_block);
                 
                 encoded_block.ComputeControls(code_);
-                PrintBits(encoded_block);
+                // std::cout << "controls ";PrintBits(encoded_block);
                 const std::vector<char> ready_block = encoded_block.GetData();
                 file_.write(ready_block.data(), ready_block.size());
-                std::cout << '\n';
+                // std::cout << '\n';
             }
             carry = read_block;
-            std::cout << "carry: \n";
-            PrintBits(carry);
-            std::cout << '\n';
+            // std::cout << "carry: \n";
+            // PrintBits(carry);
+            // std::cout << '\n';
+            
         }
         if (carry.GetSizeBit()) {
             carry = carry.SetDataBits(code_);
             carry.ComputeControls(code_);
-            PrintBits(carry);
+            // PrintBits(carry);
             const std::vector<char> ready_block = carry.GetData();
             file_.write(ready_block.data(), ready_block.size());
         }
@@ -184,25 +186,20 @@ void Archieve::Decode() {
         bits::Bits carry(0);
         // читаем по блочку 2^code_
         while (file_.read(buff, sizeof(buff))) {
-            // std::cout << '\n';
-            // for (int j = 0; j < sizeof(buff); ++j) {
-            //     std::cout << (int)buff[j] << '\n';
-            // }
-            // std::cout << '\n';
             bits::Bits block(buff, sizeof(buff), code_);
             PrintBits(block);
 
             if ((file_size - data_bits) < 0) {
-                std::cout << "size < data bits\n";
+                // std::cout << "size < data bits\n";
                 int code = ComputeControlsNum(file_size);
-                std::cout << "new code " << code << '\n';
+                // std::cout << "new code " << code << '\n';
                 block.SetBitSize(file_size + code + 1, code);
-                std::cout << "new size: ";
+                // std::cout << "new size: ";
                 PrintBits(block);
             }
 
             bits::Bits syndrome = block.ComputeSyndrome();
-            PrintBits(syndrome);
+            // PrintBits(syndrome);
 
             if (syndrome.ToLl()) {
                 block.ChangeBit(syndrome.ToLl());
@@ -215,24 +212,19 @@ void Archieve::Decode() {
             block = block.RemoveControls();
             file_size -= block.GetSizeBit();
 
-            std::cout << "removed controls\n"; PrintBits(block);
+            // std::cout << "removed controls: " << block << '\n';
             block.Concatenate(carry);
             PrintBits(block);
             std::vector<char> ready_block = block.GetAllFilled();
             carry = block;
-            std::cout << "\ncarry\n"; PrintBits(carry);
-            std::cout << "ready block\n";
+            // std::cout << "\ncarry\n"; PrintBits(carry);
+            // std::cout << "ready block\n";
             for (int i = 0; i < ready_block.size(); ++i) {
                 std::cout << (int)ready_block[i] << ' ';
             }
-            std::cout << "\n\n";
+            // std::cout << "\n\n";
             out.write(ready_block.data(), ready_block.size());
-            // std::cout << file_size << '\n';
         }
-        // if (carry.GetSizeBit()) {
-        //     char byte = carry.TakeByte();
-        //     out.write(&byte, sizeof(byte));
-        // }
         out.close();
     }
 }

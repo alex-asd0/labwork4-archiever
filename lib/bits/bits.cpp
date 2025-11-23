@@ -9,6 +9,8 @@
 namespace bits{
 long long Bits::GetByteIndex(long long ind) const {
     if (ind >= size_bits_) {
+        std::cerr << "get byte index " << "try " << ind << ", ind >= size_bits " << size_bits_ << "\n";
+        throw;
         return -1;
     }
     return size_bytes_ - ind / 8 - 1;
@@ -16,6 +18,8 @@ long long Bits::GetByteIndex(long long ind) const {
 
 int Bits::GetBitIndexInByte(long long ind) const {
     if (ind >= size_bits_) {
+        std::cerr << "get bit index in byte, ind >= size_bits\n";
+        throw;
         return -1;
     }
     return ind % 8;
@@ -45,17 +49,14 @@ int Bits::GetBit(long long index) const {
 }
 
 void Bits::SetBit(long long index, bool val) {
-    int byte_ind = GetByteIndex(index);
+    long long byte_ind = GetByteIndex(index);
     int bit_ind = GetBitIndexInByte(index);
 
-    // обнуленный байт по позиции bit_ind
-    char byte = (buff_[byte_ind] >> (bit_ind + 1) << (bit_ind + 1))
-    | (buff_[byte_ind] << (8 - bit_ind) >> (8 - bit_ind));
-    
     if (val) {
-        byte |= 1 << bit_ind;
+        buff_[byte_ind] |= (1 << bit_ind);
+    } else {
+        buff_[byte_ind] &= ~(1 << bit_ind);
     }
-    buff_[byte_ind] = byte;
 }
 
 void Bits::ChangeBit(long long index) {
@@ -125,15 +126,22 @@ Bits Bits::RemoveControls(int code) const {
 
 void Bits::Concatenate(const Bits& bits) {
     size_t old_size_bits = size_bits_;
-    if (size_bits_ + bits.GetSizeBit() > size_bytes_ * 8) {
-        buff_.push_back(0); // либо всегда создавать рзамером на 1 больше
+    size_t added_bytes = 0;
+    while (size_bits_ + bits.GetSizeBit() > size_bytes_ * 8) {
+        buff_.push_back(0);
         size_bytes_++;
+        added_bytes++;
     }
-    size_bits_ += bits.GetSizeBit();
+    size_bits_ += std::max(added_bytes * 8, bits.GetSizeBit());
+
+    for (size_t i = 0; i < old_size_bits; ++i) {
+        SetBit(i, GetBit(i + added_bytes * 8));
+    }
 
     for (int j = 0; j < bits.GetSizeBit(); ++j) {
         SetBit(old_size_bits + j, bits.GetBit(j));
     }
+    size_bits_ = old_size_bits + bits.GetSizeBit();
     filled_ += bits.GetSizeBit();
 }
 
@@ -175,10 +183,7 @@ Bits Bits::ExtractFirstBits(size_t bits) {
     for (size_t i = size_bits_ - bits; i < size_bits_; ++i) {
         res.Add(GetBit(i));
     }
-    size_bits_ -= bits;
-    // ОШИБКА В ИЗВЛЕЧЕНИИ - НЕКОРРЕКТНЫЙ ОСТАТОК
-    // size_bytes_ = BitToByteSize(size_bits_);
-    
+    size_bits_ -= bits;    
     return res;
 }
 
@@ -235,7 +240,7 @@ Bits Bits::ComputeSyndrome(size_t code) {
             size_t bit_ind = control_ind; bit_ind < GetSizeBit(); 
             bit_ind += (1 << (power + 1))
         ) {
-            for (long long bitbit = bit_ind; bitbit < bit_ind + (1 << power); ++bitbit) {
+            for (long long bitbit = bit_ind; bitbit < std::min(bit_ind + (1 << power), GetSizeBit()); ++bitbit) {
                 if (bitbit == control_ind) {
                     continue;
                 }
@@ -251,5 +256,12 @@ void Bits::SetBitSize(size_t size, int code) {
     code_ = code;
     size_bits_ = size;
     size_bytes_ = BitToByteSize(size);
+}
+
+std::ostream& operator<<(std::ostream& stream, const Bits& bits) {
+    for (long long i = bits.GetSizeBit() - 1; i >= 0; --i) {
+        stream << bits.GetBit(i);
+    }
+    return stream;
 }
 } // namespace bits

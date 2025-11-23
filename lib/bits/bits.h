@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cinttypes>
+#include <fstream>
 #include <cstddef>
 #include <vector>
 
@@ -59,4 +60,6 @@ public:
 
     void SetBitSize(size_t size, int code);
 };
+
+std::ostream& operator<<(std::ostream& stream, const Bits& bits);
 } // namespace bits
