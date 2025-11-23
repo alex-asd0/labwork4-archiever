@@ -1,24 +1,25 @@
 #include <cstring>
-#include <filesystem>
 #include <iostream>
+#include <string>
+#include <vector>
 
 #include "../lib/argparser/argparser.h"
 #include "../lib/hamming/hamming.h"
 
 
-const std::string extension(".haf");
+const std::string kExtension(".haf");
 
 bool CheckFileExtension(const char* const& file) {
-	// int len = std::strlen(file);
-	// if (len <= extension.size()) {
-	// 	return false;
-	// }
+	int len = std::strlen(file);
+	if (len <= kExtension.size()) {
+		return false;
+	}
 
-	// for (int i = len - 4; i < len; ++i) {
-	// 	if (extension[i - len + 4] != file[i]) {
-	// 		return false;
-	// 	}
-	// }
+	for (int i = len - kExtension.size(); i < len; ++i) {
+		if (kExtension[i - len + kExtension.size()] != file[i]) {
+			return false;
+		}
+	}
 
 	return true;
 }
@@ -98,10 +99,12 @@ int main(int argc, char* argv[]) {
 	}
 	hamming::Archieve arch(archieve);
 
+	for (int i = 0; i < files.size(); ++i) {
+		arch.AddFile(files[i]);
+	}
+
 	if (action.extract) {
-		for (int i = 0; i < files.size(); ++i) {
-			arch.AddFile(files[i]);
-		}
+		
 		arch.Decode();
 	}
 	else if (action.list) {
@@ -112,10 +115,10 @@ int main(int argc, char* argv[]) {
 		std::cout << std::endl;
 	}
 	else if (action.append) {
-		for (int i = 0; i < files.size(); ++i) {
-			arch.AddFile(files[i]);
-		}
 		arch.Encode();
+	}
+	else if (action.deleting) {
+		arch.Delete();
 	}
 	return 0;
 }

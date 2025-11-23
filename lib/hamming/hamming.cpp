@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <cinttypes>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -31,7 +30,6 @@ Archieve::~Archieve() {
 
 void Archieve::AddFile(const std::string& file) {
     files_.push_back(file);
-    files_number_++;
 }
 
 int ReadInt(std::fstream& file) {
@@ -92,11 +90,11 @@ void Archieve::EncodeFile(const std::string& filename) {
 
     const size_t data_bits = (1 << code_) - 1 - code_;
     bits::Bits carry(0);
-    char buff[bits::BitToByteSize(data_bits)];
+    std::vector<char> buff(bits::BitToByteSize(data_bits));
     size_t read = 0;
 
-    while ((read = file.readsome(buff, sizeof(buff)))) {
-        bits::Bits read_block(buff, read);
+    while ((read = file.readsome(buff.data(), buff.size()))) {
+        bits::Bits read_block(buff.data(), read);
 
         read_block.Concatenate(carry);
 
@@ -119,6 +117,7 @@ void Archieve::EncodeFile(const std::string& filename) {
 }
 
 void Archieve::Encode() {
+    files_number_ += files_.size();
     WriteMetaData();
     file_.seekp(0, std::ios::end);
 
@@ -146,12 +145,12 @@ void Archieve::DecodeFile(const std::string& filename, long long file_size) {
     const long long data_bits = (1 << code_) - code_ - 1;
     std::ofstream out(filename);
 
-    char buff[1 << (code_ - 3)];
+    std::vector<char> buff(1 << (code_ - 3));
 
     bits::Bits carry(0);
     // читаем по блочку 2^code_
-    while (file_size > 0 && file_.read(buff, sizeof(buff))) {
-        bits::Bits block(buff, sizeof(buff), code_);
+    while (file_size > 0 && file_.read(buff.data(), buff.size())) {
+        bits::Bits block(buff.data(), buff.size(), code_);
 
         if ((file_size - data_bits) < 0) {
             int code = ComputeControlsNum(file_size);
@@ -191,16 +190,17 @@ void Archieve::Decode() {
 
     for (int i = 0; i < files_number_; ++i) {
         std::string filename(kMaxFilenameLength, '\0');
-        file_.readsome(filename.data(), kMaxFilenameLength);
+        file_.read(filename.data(), kMaxFilenameLength);
         filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
 
-        size_t file_size = ReadLl(file_);
+        long long file_size = ReadLl(file_);
+
         if (
             std::find(files_.begin(), files_.end(), filename) != files_.end()
             || files_.size() == 0
         ) {
             DecodeFile(filename, file_size);
-        } 
+        }
         else {
             size_t pos = file_.tellg();
             pos += GetEncodedFileSize(file_size);
@@ -210,8 +210,6 @@ void Archieve::Decode() {
 }
 
 std::vector<std::string> Archieve::GetFilesList() {
-    const size_t data_bits = (1 << code_) - code_ - 1;
-
     std::vector<std::string> files(files_number_);
     for (int i = 0; i < files_number_; ++i) {
         std::string filename(kMaxFilenameLength, '\0');
@@ -226,4 +224,46 @@ std::vector<std::string> Archieve::GetFilesList() {
     return files;
 }
 
+void Archieve::Delete() {
+    std::fstream temp("temp", std::ios::binary | std::ios::out);
+    WriteInt(temp, code_);
+    WriteInt(temp, (files_number_ - files_.size()));
+
+    for (int i = 0; i < files_number_; ++i) {
+        // if (file_.tellg() == -1) {
+        //     break;
+        // }
+        std::string filename(kMaxFilenameLength, '\0');
+        file_.read(filename.data(), kMaxFilenameLength);
+        filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
+
+        long long size = ReadLl(file_);
+        long long pos = file_.tellg();
+        long long shift = GetEncodedFileSize(size);
+
+        if (std::find(files_.begin(), files_.end(), filename) != files_.end()) {
+            file_.seekg(pos + shift);
+        }
+        else {
+            temp.write(filename.data(), filename.size());
+            std::string padding((kMaxFilenameLength - filename.size()), '\0');
+            temp.write(padding.data(), padding.size());
+
+            temp.write(reinterpret_cast<char*>(&size), sizeof(size));
+
+            std::vector<char> buff(1 << 20, 0);
+            while (shift > 0) {
+                long long buff_size = std::min(
+                    static_cast<long long>(buff.size()), shift
+                );
+                file_.read(buff.data(), buff_size);
+                temp.write(buff.data(), file_.gcount());
+                shift -= buff_size;
+            }
+        }
+    }
+    temp.close();
+    file_.close();
+    std::filesystem::rename("temp", name_);
+}
 } // namespace hamming
