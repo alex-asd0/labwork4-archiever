@@ -312,8 +312,8 @@ bool ArgumentParser::GetRepeated(
     if (arg.type == argument::ArgumentType::kFloat) {        
         *static_cast<float*>(value) = arg.values.floats[index];
     }
-    if (arg.type == argument::ArgumentType::kChars) {   
-        *static_cast<const char**>(value) = arg.values.chars[index];
+    if (arg.type == argument::ArgumentType::kChars) {
+        std::strcpy(static_cast<char*>(value), arg.values.chars[index]);
     }
     return true;
 }

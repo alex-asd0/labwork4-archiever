@@ -11,7 +11,7 @@ long long Bits::GetByteIndex(long long ind) const {
     if (ind >= size_bits_) {
         return -1;
     }
-    return ind / 8;
+    return size_bytes_ - ind / 8 - 1;
 }
 
 int Bits::GetBitIndexInByte(long long ind) const {
@@ -31,7 +31,7 @@ code_(code)
 {
     buff_ = std::vector<char>(size_bytes, 0);
     size_bits_ = size_bytes_ * 8;
-    std::strcpy(buff_.data(), buff);
+    std::memcpy(buff_.data(), buff, size_bytes);
 }
 
 Bits::Bits(size_t size_bits)
@@ -82,17 +82,24 @@ char Bits::TakeByte(int ind) {
 }
 
 std::vector<char> Bits::GetAllFilled() {
-    std::vector<char> bytes(size_bits_ / 8);
-    for (int i = 0; i < bytes.size(); ++i) {
-        bytes[i] = buff_[i];
-        buff_[i] = 0;
+    Bits filled(size_bits_ / 8 * 8);
+    // for (int i = 0; i < bytes.size(); ++i) {
+    //     bytes[i] = buff_[i];
+    //     buff_[i] = 0;
+    // }
+    for (int i = size_bits_ % 8; i < size_bits_; ++i) {
+        filled.SetBit(i - size_bits_ % 8, GetBit(i));
     }
+    for (int i = 0; i < filled.GetSizeBit(); ++i) {
+        std::cout << filled.GetBit(filled.GetSizeBit() - i - 1);
+    }
+
     // последний байт с возможным остатком
-    buff_[0] = buff_[GetByteIndex(size_bits_- 1)];
+    // buff_[size_bytes_ - 1] = buff_[GetByteIndex(0)];
     
     size_bits_ %= 8;
     filled_ = size_bits_;
-    return bytes;
+    return filled.GetData();
 }
 
 Bits Bits::RemoveControls(int code) const {
@@ -101,7 +108,7 @@ Bits Bits::RemoveControls(int code) const {
     }
     long long control_index = 1;
 
-    Bits bytes((1 << code) - code - 1);
+    Bits bytes(size_bits_ - code - 1);
 
     for (long long ind = 1; ind < size_bits_; ++ind) {
         if (ind == control_index) {
@@ -123,12 +130,9 @@ void Bits::Concatenate(const Bits& bits) {
         size_bytes_++;
     }
     size_bits_ += bits.GetSizeBit();
-    
-    for (long long i = old_size_bits; i >= 0; --i) {
-        SetBit(i + bits.GetSizeBit(), GetBit(i));
-    }
+
     for (int j = 0; j < bits.GetSizeBit(); ++j) {
-        SetBit(j, bits.GetBit(j));
+        SetBit(old_size_bits + j, bits.GetBit(j));
     }
     filled_ += bits.GetSizeBit();
 }
@@ -162,29 +166,20 @@ size_t Bits::GetSizeBit() const {
 }
 
 Bits Bits::ExtractFirstBits(size_t bits) {
+    std::cout << "extracting\n";
+    if (size_bits_ < bits) {
+        bits = size_bits_;
+    }
     Bits res(bits);
-    for (size_t i = 0; i < bits / 8; ++i) {
-        res.AddByte(buff_[i]);
-    }
-    for (size_t i = 1; i <= bits % 8; ++i) {
-        res.Add(GetBit(bits / 8 * 8 + i));
-    }
 
-    for (size_t i = 0; i < size_bits_ - bits; ++i) {
-        SetBit(i, GetBit(i + bits));
-    }
-    for (size_t i = bits; i < size_bits_; ++i) {
-        SetBit(i, 0);
+    for (size_t i = size_bits_ - bits; i < size_bits_; ++i) {
+        res.Add(GetBit(i));
     }
     size_bits_ -= bits;
-    size_bytes_ = BitToByteSize(size_bits_);
+    // ОШИБКА В ИЗВЛЕЧЕНИИ - НЕКОРРЕКТНЫЙ ОСТАТОК
+    // size_bytes_ = BitToByteSize(size_bits_);
+    
     return res;
-}
-
-void Bits::AddByte(char byte) {
-    for (int i = 0; i < 8; ++i) {
-        Add((byte >> i) & 1);
-    }
 }
 
 void Bits::ComputeControls(size_t code) {
@@ -211,12 +206,14 @@ Bits Bits::SetDataBits(size_t code) {
 
     // для carry, когда на целый блок данных не хватает
     size_t data_bits = std::min((1 << code) - 1 - code, size_bits_);
+    std::cout << "setting data bits: " << data_bits << '\n';
 
     for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {
         while (new_bit_ind == control_ind) {
             ++new_bit_ind;
             control_ind <<= 1;
         }
+        // std::cout << new_bit_ind << ' ' << GetBit(size_bits_ - j - 1) << '\n';
         encoded.SetBit(new_bit_ind, GetBit(j));
     }
     return encoded;
@@ -235,10 +232,13 @@ Bits Bits::ComputeSyndrome(size_t code) {
     ) {
         bool bit = 0;
         for (
-            size_t bit_ind = control_ind; bit_ind < GetSizeBit() * 8; 
+            size_t bit_ind = control_ind; bit_ind < GetSizeBit(); 
             bit_ind += (1 << (power + 1))
         ) {
             for (long long bitbit = bit_ind; bitbit < bit_ind + (1 << power); ++bitbit) {
+                if (bitbit == control_ind) {
+                    continue;
+                }
                 bit ^= GetBit(bitbit);
             }
         }

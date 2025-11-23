@@ -4,6 +4,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <iostream>
 
 #include "hamming.h"
 #include "../bits/bits.h"
@@ -29,11 +30,12 @@ Archieve::Archieve(const std::string& name, int code)
 :name_(name),
 code_(code)
 {
-    if (std::filesystem::exists(name)) {
-        file_.open(name, std::ios::binary);
+    if (code) {
+        file_.open(name, std::ios::binary | std::ios::trunc | std::ios::out);
+    }
+    else {
+        file_.open(name, std::ios::binary | std::ios::in | std::ios::out);
         ReadMeta();
-    } else {
-        file_.open(name, std::ios::binary);
     }
 }
 
@@ -41,22 +43,14 @@ Archieve::~Archieve() {
     file_.close();
 }
 
-void Archieve::AddFile(const File& file) {
-    // files_.push_back(file);
-    // files_.push_back(File("abc"));
+void Archieve::AddFile(const std::string& file) {
+    files_.push_back(file);
     files_number_++;
 }
 
 int ReadInt(std::fstream& file) {
     int res = 0;
-    int buf_size = sizeof(res);
-    char buff[buf_size];
-    file.readsome(buff, sizeof(buff));
-
-    for (int i = 0; i < buf_size; ++i) {
-        res <<= 8;
-        res |= buff[i];
-    }
+    file.read(reinterpret_cast<char*>(&res), sizeof(res));
     return res;
 }
 
@@ -75,13 +69,7 @@ void Archieve::FindFilesNumber() {
 
 
 void WriteInt(std::fstream& file, int val) {
-    int buff_size = sizeof(val);
-    char buff[buff_size];
-    for (int i = 0; i < buff_size; ++i) {
-        buff[i] = val;
-        val >>= 8;
-    }
-    file.write(buff, buff_size);
+    file.write(reinterpret_cast<char*>(&val), sizeof(val));
 }
 
 void Archieve::WriteMetaData() {
@@ -90,18 +78,28 @@ void Archieve::WriteMetaData() {
 }
 
 long long GetFileSize(const std::string& name) {
-    std::fstream stream(name, std::ios::ate);
+    std::ifstream stream(name, std::ios::binary | std::ios::ate);
+
     long long res = stream.tellg();
     stream.close();
     return res;
 }
 
-void Archieve::Encode(const std::string& name) {
+void PrintBits(bits::Bits& bits) {
+    std::cout << "bits state: ";
+   
+    for (long long i = bits.GetSizeBit() - 1; i >= 0; --i) {
+        std::cout << bits.GetBit(i);
+    }
+    std::cout << '\n';
+}
+
+void Archieve::Encode() {
     WriteMetaData();
 
     for (int file_index = 0; file_index < files_number_; ++file_index) {
-        // meta data: filename, filesize - 260 + 8 bytes
-        const std::string name = files_[file_index].GetName();
+        // meta data: filename, filesize - 264 + 8 bytes
+        const std::string name = files_[file_index];
         std::ifstream file(name, std::ios::binary);
 
         file_.write(name.c_str(), name.size());
@@ -110,9 +108,9 @@ void Archieve::Encode(const std::string& name) {
 
         const size_t data_bits = (1 << code_) - 1 - code_;
 
-        // TODO: computing file size
-        long long file_size = GetFileSize(name) * 8 / data_bits;
-        file_.write(reinterpret_cast<char*>(file_size), sizeof(file_size));
+        // computing file size - not encoded file size in bits
+        long long file_size = GetFileSize(name) * 8;
+        file_.write(reinterpret_cast<char*>(&file_size), sizeof(file_size));
 
         bits::Bits carry(0);
         char buff[bits::BitToByteSize(data_bits)];
@@ -120,22 +118,33 @@ void Archieve::Encode(const std::string& name) {
 
         while ((read = file.readsome(buff, sizeof(buff)))) {
             bits::Bits read_block(buff, read);
+            std::cout << "reading\n";
+            PrintBits(read_block);
             read_block.Concatenate(carry);
+            PrintBits(read_block);
+            std::cout << '\n';
 
+            std::cout << "computing\n";
             while (read_block.GetSizeBit() >= data_bits) {
                 bits::Bits data_block = read_block.ExtractFirstBits(data_bits);
                 bits::Bits encoded_block = data_block.SetDataBits(code_);
+                PrintBits(encoded_block);
                 
                 encoded_block.ComputeControls(code_);
-
+                PrintBits(encoded_block);
                 const std::vector<char> ready_block = encoded_block.GetData();
                 file_.write(ready_block.data(), ready_block.size());
+                std::cout << '\n';
             }
             carry = read_block;
+            std::cout << "carry: \n";
+            PrintBits(carry);
+            std::cout << '\n';
         }
         if (carry.GetSizeBit()) {
             carry = carry.SetDataBits(code_);
             carry.ComputeControls(code_);
+            PrintBits(carry);
             const std::vector<char> ready_block = carry.GetData();
             file_.write(ready_block.data(), ready_block.size());
         }
@@ -144,10 +153,7 @@ void Archieve::Encode(const std::string& name) {
 
 long long ReadLl(std::fstream& stream) {
     long long res = 0;
-    char buff[sizeof(res)];
-    stream.readsome(buff, sizeof(buff));
-    
-    res = reinterpret_cast<long long>(buff);
+    stream.read(reinterpret_cast<char*>(&res), sizeof(res));
     return res;
 }
 
@@ -163,42 +169,65 @@ int ComputeControlsNum(size_t data_bits) {
 // все записано блоками 2^code => buff всегда будет заполнен
 // цель - найти кол-во нужных битов при кодировании с "остатком"
 void Archieve::Decode() {
-    const size_t data_bits = (1 << code_) - code_ - 1;
+    const long long data_bits = (1 << code_) - code_ - 1;
 
     for (int i = 0; i < files_number_; ++i) {
         char filename[max_filename_length];
         file_.readsome(filename, max_filename_length);
-        std::ofstream out(filename);
+        std::ofstream out(std::string("extracted-") + filename);
+        std::cout << filename << '\n';
 
-        size_t file_size = ReadLl(file_);
+        long long file_size = ReadLl(file_);
+        std::cout << "file size: " << file_size << '\n';
         char buff[1 << (code_ - 3)];  // TODO: заифать для code_ < 3
         
         bits::Bits carry(0);
         // читаем по блочку 2^code_
-        while (file_.readsome(buff, sizeof(buff))) {
-
+        while (file_.read(buff, sizeof(buff))) {
+            // std::cout << '\n';
+            // for (int j = 0; j < sizeof(buff); ++j) {
+            //     std::cout << (int)buff[j] << '\n';
+            // }
+            // std::cout << '\n';
             bits::Bits block(buff, sizeof(buff), code_);
+            PrintBits(block);
+
             if ((file_size - data_bits) < 0) {
+                std::cout << "size < data bits\n";
                 int code = ComputeControlsNum(file_size);
+                std::cout << "new code " << code << '\n';
                 block.SetBitSize(file_size + code + 1, code);
+                std::cout << "new size: ";
+                PrintBits(block);
             }
 
             bits::Bits syndrome = block.ComputeSyndrome();
+            PrintBits(syndrome);
 
             if (syndrome.ToLl()) {
                 block.ChangeBit(syndrome.ToLl());
                 if (block.ComputeSyndrome().ToLl()) {
-                    throw "error: 2 broken bits\n";
+                    std::cerr << "error: 2 broken bits\n";
+                    throw;
                 }
             }
 
             block = block.RemoveControls();
+            file_size -= block.GetSizeBit();
+
+            std::cout << "removed controls\n"; PrintBits(block);
             block.Concatenate(carry);
+            PrintBits(block);
             std::vector<char> ready_block = block.GetAllFilled();
             carry = block;
-
+            std::cout << "\ncarry\n"; PrintBits(carry);
+            std::cout << "ready block\n";
+            for (int i = 0; i < ready_block.size(); ++i) {
+                std::cout << (int)ready_block[i] << ' ';
+            }
+            std::cout << "\n\n";
             out.write(ready_block.data(), ready_block.size());
-            file_size -= ready_block.size() * 8;
+            // std::cout << file_size << '\n';
         }
         // if (carry.GetSizeBit()) {
         //     char byte = carry.TakeByte();

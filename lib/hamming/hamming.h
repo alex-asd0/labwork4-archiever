@@ -17,18 +17,18 @@ public:
     const std::string& GetName() const;
 };
 
-const size_t max_filename_length = 260;
+const size_t max_filename_length = 264;
 
 class Archieve {
 /*
 структура хранения архива:
 [тип кодирования (4 bytes)][кол-во файлов (4 bytes)]...
-[имя файла (260 bytes)][размер (8 bytes)][блочки размером 2^code]
+[имя файла (264 bytes)][размер в битах (8 bytes)][блочки размером 2^code]
 */
 private:
     std::string name_;
     std::fstream file_;
-    std::vector<File> files_;
+    std::vector<std::string> files_;
 
     int code_ = 0;
     int files_number_ = 0;
@@ -46,9 +46,9 @@ public:
 
     ~Archieve();
 
-    void AddFile(const File& file);
+    void AddFile(const std::string& file);
 
-    void Encode(const std::string& name);
+    void Encode();
 
     void Decode();
 

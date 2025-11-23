@@ -51,8 +51,6 @@ public:
 
     Bits ExtractFirstBits(size_t bits);
 
-    void AddByte(char byte);
-
     void ComputeControls(size_t code);
 
     Bits SetDataBits(size_t code);
