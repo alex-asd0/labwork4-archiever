@@ -17,7 +17,8 @@ public:
     const std::string& GetName() const;
 };
 
-const size_t max_filename_length = 264;
+const size_t kMaxFilenameLength = 264;
+const size_t kArchieveMetaPos = 0;
 
 class Archieve {
 /*
@@ -48,11 +49,17 @@ public:
 
     void AddFile(const std::string& file);
 
+    void EncodeFile(const std::string& filename);
+
+    size_t GetEncodedFileSize(size_t file_size) const;
+
     void Encode();
+
+    void DecodeFile(const std::string& file, long long file_size);
 
     void Decode();
 
-    int GetFilesNumber();
+    std::vector<std::string> GetFilesList();
 };
 
 }

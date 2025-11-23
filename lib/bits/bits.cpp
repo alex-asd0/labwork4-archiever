@@ -91,9 +91,6 @@ std::vector<char> Bits::GetAllFilled() {
     for (int i = size_bits_ % 8; i < size_bits_; ++i) {
         filled.SetBit(i - size_bits_ % 8, GetBit(i));
     }
-    for (int i = 0; i < filled.GetSizeBit(); ++i) {
-        std::cout << filled.GetBit(filled.GetSizeBit() - i - 1);
-    }
 
     // последний байт с возможным остатком
     // buff_[size_bytes_ - 1] = buff_[GetByteIndex(0)];
@@ -149,9 +146,8 @@ long long Bits::ToLl() const {
     long long res = 0;
     int size = std::min(sizeof(res), size_bytes_);
 
-     for (int i = 0; i < size; ++i) {
-        unsigned char byte = static_cast<unsigned char>(buff_[size - i - 1]);
-        res = (res << 8) | byte;
+    for (int i = 0; i < size; ++i) {
+        res |= GetBit(i) << i;
     }
     return res;
 }
@@ -174,7 +170,6 @@ size_t Bits::GetSizeBit() const {
 }
 
 Bits Bits::ExtractFirstBits(size_t bits) {
-    std::cout << "extracting\n";
     if (size_bits_ < bits) {
         bits = size_bits_;
     }
@@ -211,7 +206,6 @@ Bits Bits::SetDataBits(size_t code) {
 
     // для carry, когда на целый блок данных не хватает
     size_t data_bits = std::min((1 << code) - 1 - code, size_bits_);
-    std::cout << "setting data bits: " << data_bits << '\n';
 
     for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {
         while (new_bit_ind == control_ind) {
@@ -255,7 +249,6 @@ Bits Bits::ComputeSyndrome(size_t code) {
 void Bits::SetBitSize(size_t size, int code) {
     code_ = code;
     size_bits_ = size;
-    size_bytes_ = BitToByteSize(size);
 }
 
 std::ostream& operator<<(std::ostream& stream, const Bits& bits) {
