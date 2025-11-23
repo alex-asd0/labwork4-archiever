@@ -32,10 +32,6 @@ public:
 
     void Add(bool val);
 
-    size_t GetFilled() const;
-
-    char TakeByte(int ind = 0);
-
     std::vector<char> GetAllFilled();
 
     Bits RemoveControls(int code=0) const;
@@ -45,8 +41,6 @@ public:
     long long ToLl() const;
 
     const std::vector<char>& GetData() const;
-
-    Bits GetCarry() const;
 
     size_t GetSizeBit() const;
 

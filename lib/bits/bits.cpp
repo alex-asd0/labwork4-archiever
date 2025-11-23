@@ -11,7 +11,6 @@ long long Bits::GetByteIndex(long long ind) const {
     if (ind >= size_bits_) {
         std::cerr << "get byte index " << "try " << ind << ", ind >= size_bits " << size_bits_ << "\n";
         throw;
-        return -1;
     }
     return size_bytes_ - ind / 8 - 1;
 }
@@ -20,7 +19,6 @@ int Bits::GetBitIndexInByte(long long ind) const {
     if (ind >= size_bits_) {
         std::cerr << "get bit index in byte, ind >= size_bits\n";
         throw;
-        return -1;
     }
     return ind % 8;
 }
@@ -67,34 +65,12 @@ void Bits::Add(bool val) {
     SetBit(filled_++, val);
 }
 
-size_t Bits::GetFilled() const {
-    return filled_;
-}
-
-char Bits::TakeByte(int ind) {
-    char byte = buff_[ind];
-
-    buff_[size_bytes_ - 1] = 0;
-    for (int i = ind; i < size_bytes_ - 1; ++i) {
-        buff_[i] = buff_[i + 1];
-    }
-    filled_ = filled_ < 8 ? 0: filled_ - 8;
-    return byte;
-}
-
 std::vector<char> Bits::GetAllFilled() {
     Bits filled(size_bits_ / 8 * 8);
-    // for (int i = 0; i < bytes.size(); ++i) {
-    //     bytes[i] = buff_[i];
-    //     buff_[i] = 0;
-    // }
     for (int i = size_bits_ % 8; i < size_bits_; ++i) {
         filled.SetBit(i - size_bits_ % 8, GetBit(i));
     }
 
-    // последний байт с возможным остатком
-    // buff_[size_bytes_ - 1] = buff_[GetByteIndex(0)];
-    
     size_bits_ %= 8;
     filled_ = size_bits_;
     return filled.GetData();
@@ -114,9 +90,6 @@ Bits Bits::RemoveControls(int code) const {
             continue;
         }
         bytes.Add(GetBit(ind));
-        // if (bytes.GetFilled() >= 8) {
-            // buff.push_back(bytes.TakeByte());
-        // }
     }
     return bytes;
 }
@@ -154,15 +127,6 @@ long long Bits::ToLl() const {
 
 const std::vector<char>& Bits::GetData() const {
     return buff_;
-}
-
-Bits Bits::GetCarry() const {
-    size_t size = size_bits_ % 8;
-    Bits carry(size);
-    for (long long i = size_bits_ - size; i < size_bits_; ++i) {
-        carry.SetBit(i - size_bits_ + size, GetBit(i));
-    }
-    return carry;
 }
 
 size_t Bits::GetSizeBit() const {
@@ -212,7 +176,6 @@ Bits Bits::SetDataBits(size_t code) {
             ++new_bit_ind;
             control_ind <<= 1;
         }
-        // std::cout << new_bit_ind << ' ' << GetBit(size_bits_ - j - 1) << '\n';
         encoded.SetBit(new_bit_ind, GetBit(j));
     }
     return encoded;

@@ -88,7 +88,7 @@ int main(int argc, char* argv[]) {
 
 
 	if (action.create) {
-		hamming::Archieve arch(std::string(archieve) + extension, code);
+		hamming::Archieve arch(archieve, code);
 
 		for (int i = 0; i < files.size(); ++i) {
 			arch.AddFile(files[i]);
@@ -96,7 +96,7 @@ int main(int argc, char* argv[]) {
 		arch.Encode();
 		return 0;
 	}
-	hamming::Archieve arch(std::string(archieve) + extension);
+	hamming::Archieve arch(archieve);
 
 	if (action.extract) {
 		for (int i = 0; i < files.size(); ++i) {

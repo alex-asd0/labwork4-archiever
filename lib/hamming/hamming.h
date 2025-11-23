@@ -5,18 +5,6 @@
 #include <vector>
 
 namespace hamming {
-class File {
-private:
-    std::string name_;  
-    std::fstream file_;
-public:
-    explicit File(const std::string& name);
-
-    ~File();
-
-    const std::string& GetName() const;
-};
-
 const size_t kMaxFilenameLength = 264;
 const size_t kArchieveMetaPos = 0;
 
@@ -42,6 +30,14 @@ private:
 
     void WriteMetaData();
 
+    void WriteFileMeta(const std::string& filename);
+
+    size_t GetEncodedFileSize(size_t file_size) const;
+
+    void DecodeFile(const std::string& file, long long file_size);
+
+    void EncodeFile(const std::string& filename);
+
 public:
     explicit Archieve(const std::string& name, int code=0);
 
@@ -49,17 +45,11 @@ public:
 
     void AddFile(const std::string& file);
 
-    void EncodeFile(const std::string& filename);
-
-    size_t GetEncodedFileSize(size_t file_size) const;
-
     void Encode();
-
-    void DecodeFile(const std::string& file, long long file_size);
 
     void Decode();
 
     std::vector<std::string> GetFilesList();
 };
 
-}
+} // namespace hamming
