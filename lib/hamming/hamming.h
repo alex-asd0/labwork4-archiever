@@ -24,10 +24,6 @@ private:
     int code_ = 0;
     int files_number_ = 0;
 
-    void FindCode();
-
-    void FindFilesNumber();
-
     void ReadMeta();
 
     void WriteMetaData();

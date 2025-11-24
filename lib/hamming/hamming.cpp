@@ -66,15 +66,7 @@ void WriteNumber(std::fstream &file, T value) {
 }
 
 void Archieve::ReadMeta() {
-    FindCode();
-    FindFilesNumber();
-}
-
-void Archieve::FindCode() {
     ReadNumber(file_, code_);
-}
-
-void Archieve::FindFilesNumber() {
     ReadNumber(file_, files_number_);
 }
 
