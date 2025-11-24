@@ -104,11 +104,11 @@ void Bits::Concatenate(const Bits& bits) {
     }
     size_bits_ += std::max(added_bytes * 8, bits.GetSizeBit());
 
-    for (size_t i = 0; i < old_size_bits; ++i) {
-        SetBit(i, GetBit(i + added_bytes * 8));
+    for (long long i = buff_.size() - added_bytes - 1; i >= 0; --i) {
+        buff_[i + added_bytes] = buff_[i];
     }
 
-    for (int j = 0; j < bits.GetSizeBit(); ++j) {
+    for (long long j = 0; j < bits.GetSizeBit(); ++j) {
         SetBit(old_size_bits + j, bits.GetBit(j));
     }
     size_bits_ = old_size_bits + bits.GetSizeBit();
@@ -168,7 +168,6 @@ Bits Bits::SetDataBits(size_t code) {
     long long new_bit_ind = 1;
     long long control_ind = 1;
 
-    // для carry, когда на целый блок данных не хватает
     size_t data_bits = std::min((1 << code) - 1 - code, size_bits_);
 
     for (int j = 0; j < data_bits; ++j, ++new_bit_ind) {

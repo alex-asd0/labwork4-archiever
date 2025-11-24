@@ -10,6 +10,8 @@
 #include "hamming.h"
 #include "../bits/bits.h"
 
+#include <chrono>
+
 namespace hamming {
 
 Archieve::Archieve(const std::string& name, int code) 
@@ -104,7 +106,7 @@ void Archieve::EncodeFile(const std::string& filename) {
 
     const size_t data_bits = (1 << code_) - 1 - code_;
     bits::Bits carry(0);
-    std::vector<char> buff(bits::BitToByteSize(data_bits));
+    std::vector<char> buff((1 << 15) * bits::BitToByteSize(data_bits));
     size_t read = 0;
 
     while ((read = file.readsome(buff.data(), buff.size()))) {
@@ -115,7 +117,7 @@ void Archieve::EncodeFile(const std::string& filename) {
         while (read_block.GetSizeBit() >= data_bits) {
             bits::Bits data_block = read_block.ExtractFirstBits(data_bits);
             bits::Bits encoded_block = data_block.SetDataBits(code_);
-            
+
             encoded_block.ComputeControls(code_);
             const std::vector<char> ready_block = encoded_block.GetData();
             file_.write(ready_block.data(), ready_block.size());
