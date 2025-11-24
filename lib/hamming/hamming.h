@@ -7,7 +7,8 @@
 namespace hamming {
 const size_t kMaxFilenameLength = 264;
 const size_t kArchieveMetaPos = 0;
-const size_t kFileMetaSize = kMaxFilenameLength + 8;
+const size_t kArchiveMetaSize = 8;
+const size_t kFileMetaSize = kMaxFilenameLength + sizeof(long long);
 
 class Archieve {
 /*
@@ -52,6 +53,8 @@ public:
     void Encode();
 
     void Decode();
+
+    void Concatenate(const Archieve& arch);
 
     std::vector<std::string> GetFilesList();
 };

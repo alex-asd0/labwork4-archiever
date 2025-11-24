@@ -2,6 +2,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <iostream>
@@ -57,7 +58,9 @@ void WriteInt(std::fstream& file, int val) {
 }
 
 void Archieve::WriteMetaData() {
-    file_.seekg(kArchieveMetaPos);
+    file_.close();
+    file_.open(name_, std::ios::binary | std::ios::out | std::ios::in);
+
     WriteInt(file_, code_);
     WriteInt(file_, files_number_);
 }
@@ -214,7 +217,7 @@ std::vector<std::string> Archieve::GetFilesList() {
     for (int i = 0; i < files_number_; ++i) {
         std::string filename(kMaxFilenameLength, '\0');
         file_.read(filename.data(), kMaxFilenameLength);
-        filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
+        // filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
         files[i] = filename;
 
         long long size = ReadLl(file_);
@@ -227,12 +230,10 @@ std::vector<std::string> Archieve::GetFilesList() {
 void Archieve::Delete() {
     std::fstream temp("temp", std::ios::binary | std::ios::out);
     WriteInt(temp, code_);
-    WriteInt(temp, (files_number_ - files_.size()));
+    temp.seekp(kArchiveMetaSize);
+    int new_files_number = files_number_;
 
     for (int i = 0; i < files_number_; ++i) {
-        // if (file_.tellg() == -1) {
-        //     break;
-        // }
         std::string filename(kMaxFilenameLength, '\0');
         file_.read(filename.data(), kMaxFilenameLength);
         filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
@@ -243,6 +244,7 @@ void Archieve::Delete() {
 
         if (std::find(files_.begin(), files_.end(), filename) != files_.end()) {
             file_.seekg(pos + shift);
+            --new_files_number;
         }
         else {
             temp.write(filename.data(), filename.size());
@@ -262,8 +264,37 @@ void Archieve::Delete() {
             }
         }
     }
+    temp.seekp(4);
+    WriteInt(temp, new_files_number);
+
     temp.close();
     file_.close();
     std::filesystem::rename("temp", name_);
+}
+
+void Archieve::Concatenate(const Archieve& other) {
+    if (code_ != 1 && code_ != other.code_) {
+        throw std::runtime_error("archives with different codes\n");
+    }
+
+    files_number_ += other.files_number_;
+    code_ = other.code_;
+    WriteMetaData();
+    file_.close();
+    file_.open(name_, std::ios::binary | std::ios::app);
+
+    std::vector<char> buff(1 << 20);
+    std::fstream other_file(other.name_, std::ios::in | std::ios::binary);
+    other_file.seekg(kArchiveMetaSize);
+
+    long long size = GetFileSize(other.name_) - kArchiveMetaSize;
+    while (size > 0) {
+        long long to_read = std::min(size, static_cast<long long>(buff.size()));
+        other_file.read(buff.data(), to_read);
+        
+        file_.write(buff.data(), to_read);
+        size -= to_read;
+    }
+    other_file.close();
 }
 } // namespace hamming

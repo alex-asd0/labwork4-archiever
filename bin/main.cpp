@@ -120,5 +120,17 @@ int main(int argc, char* argv[]) {
 	else if (action.deleting) {
 		arch.Delete();
 	}
+	else if (action.concatenate) {
+		hamming::Archieve arch(archieve, 1);
+		for (int i = 0; i < files.size(); ++i) {
+			if (!CheckFileExtension(file)) {
+				std::cerr << "incorrect file to concatenate\n";
+				return 1;
+			}
+			hamming::Archieve archi(files[i]);
+			arch.Concatenate(archi);
+		}
+
+	}
 	return 0;
 }
