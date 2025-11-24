@@ -10,6 +10,8 @@
 #include "hamming.h"
 #include "../bits/bits.h"
 
+#include <chrono>
+
 namespace hamming {
 
 Archieve::Archieve(const std::string& name, int code) 
