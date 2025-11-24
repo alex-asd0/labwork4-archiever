@@ -10,8 +10,6 @@
 #include "hamming.h"
 #include "../bits/bits.h"
 
-#include <chrono>
-
 namespace hamming {
 
 Archieve::Archieve(const std::string& name, int code) 
@@ -200,7 +198,6 @@ void Archieve::Decode() {
     for (int i = 0; i < files_number_; ++i) {
         std::string filename(kMaxFilenameLength, '\0');
         file_.read(filename.data(), kMaxFilenameLength);
-        filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
 
         long long file_size = 0;
         ReadNumber(file_, file_size);

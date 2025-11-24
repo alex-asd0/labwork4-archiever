@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -59,8 +60,8 @@ TEST(HamArcCLI, CreateAndExtractAndCompare) {
 	const auto temp_root = fs::temp_directory_path();
 	const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
 	const fs::path work = temp_root / ("hamarc_test_" + std::to_string(now));
-	const fs::path outDir = work / "out";
-	ASSERT_TRUE(fs::create_directories(outDir));
+	const fs::path out_dir = work / "out";
+	ASSERT_TRUE(fs::create_directories(out_dir));
 
 	const fs::path archive = work / "archive.haf";
 	const std::string hamarc = HAMARC_EXE_PATH;
@@ -108,7 +109,7 @@ TEST(HamArcCLI, CreateAndExtractAndCompare) {
 
 	{
 		const fs::path original_dir = fs::current_path();
-		fs::current_path(outDir);
+		fs::current_path(out_dir);
 		
 		std::ostringstream cmd;
 		cmd << QuotePath(hamarc)
@@ -120,11 +121,181 @@ TEST(HamArcCLI, CreateAndExtractAndCompare) {
 		ASSERT_EQ(rc, 0);
 	}
 
-	const fs::path extr1 = outDir / file1.filename();
-	const fs::path extr2 = outDir / file2.filename();
+	const fs::path extr1 = out_dir / file1.filename();
+	const fs::path extr2 = out_dir / file2.filename();
 	ASSERT_TRUE(fs::exists(extr1));
 	ASSERT_TRUE(fs::exists(extr2));
 
 	EXPECT_TRUE(FilesEqual(file1, extr1));
 	EXPECT_TRUE(FilesEqual(file2, extr2));
 }
+
+
+// TEST(HamArcCLI, ListFiles) {
+//     const fs::path resources_dir = fs::path(RESOURCES_DIR);
+//     const fs::path file1 = resources_dir / "BjarneStroustrup.jpg";
+//     const fs::path file2 = resources_dir / "Book.pdf";
+
+//     const auto temp_root = fs::temp_directory_path();
+//     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+//     const fs::path work = temp_root / ("hamarc_test_list_" + std::to_string(now));
+//     ASSERT_TRUE(fs::create_directories(work));
+
+//     const fs::path archive = work / "archive.haf";
+//     const std::string hamarc = HAMARC_EXE_PATH;
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --create --file=" << QuotePath(archive)
+//             << " " << QuotePath(file1) << " " << QuotePath(file2);
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --list --file=" << QuotePath(archive);
+        
+//         testing::internal::CaptureStdout();
+//         const int rc = std::system(cmd.str().c_str());
+//         std::string output = testing::internal::GetCapturedStdout();
+        
+//         ASSERT_EQ(rc, 0);
+//         EXPECT_TRUE(output.find(file1.filename().string()) != std::string::npos);
+//         EXPECT_TRUE(output.find(file2.filename().string()) != std::string::npos);
+//     }
+// }
+
+// TEST(HamArcCLI, DeleteFile) {
+//     const fs::path resources_dir = fs::path(RESOURCES_DIR);
+//     const fs::path file1 = resources_dir / "BjarneStroustrup.jpg";
+//     const fs::path file2 = resources_dir / "Book.pdf";
+
+//     const auto temp_root = fs::temp_directory_path();
+//     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+//     const fs::path work = temp_root / ("hamarc_test_delete_" + std::to_string(now));
+//     const fs::path out_dir = work / "out";
+//     ASSERT_TRUE(fs::create_directories(out_dir));
+
+//     const fs::path archive = work / "archive.haf";
+//     const std::string hamarc = HAMARC_EXE_PATH;
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --create --file=" << QuotePath(archive)
+//             << " " << QuotePath(file1) << " " << QuotePath(file2);
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --delete --file=" << QuotePath(archive)
+//             << " " << file1.filename().string();
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         const fs::path original_dir = fs::current_path();
+//         fs::current_path(out_dir);
+        
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --extract --file=" << QuotePath(fs::path("..") / archive.filename());
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+        
+//         fs::current_path(original_dir);
+        
+//         const fs::path extr1 = out_dir / file1.filename();
+//         const fs::path extr2 = out_dir / file2.filename();
+        
+//         EXPECT_FALSE(fs::exists(extr1));
+//         EXPECT_TRUE(fs::exists(extr2));
+//     }
+// }
+
+// TEST(HamArcCLI, ExtractSpecificFiles) {
+//     const fs::path resources_dir = fs::path(RESOURCES_DIR);
+//     const fs::path file1 = resources_dir / "BjarneStroustrup.jpg";
+//     const fs::path file2 = resources_dir / "Book.pdf";
+
+//     const auto temp_root = fs::temp_directory_path();
+//     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+//     const fs::path work = temp_root / ("hamarc_test_extract_" + std::to_string(now));
+//     const fs::path out_dir = work / "out";
+//     ASSERT_TRUE(fs::create_directories(out_dir));
+
+//     const fs::path archive = work / "archive.haf";
+//     const std::string hamarc = HAMARC_EXE_PATH;
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --create --file=" << QuotePath(archive)
+//             << " " << QuotePath(file1) << " " << QuotePath(file2);
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         const fs::path original_dir = fs::current_path();
+//         fs::current_path(out_dir);
+        
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --extract --file=" << QuotePath(fs::path("..") / archive.filename())
+//             << " " << file1.filename().string();
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+        
+//         fs::current_path(original_dir);
+        
+//         const fs::path extr1 = out_dir / file1.filename();
+//         const fs::path extr2 = out_dir / file2.filename();
+        
+//         EXPECT_TRUE(fs::exists(extr1));
+//         EXPECT_FALSE(fs::exists(extr2));
+//         EXPECT_TRUE(FilesEqual(file1, extr1));
+//     }
+// }
+
+// TEST(HamArcCLI, AppendFile) {
+//     const fs::path resources_dir = fs::path(RESOURCES_DIR);
+//     const fs::path file1 = resources_dir / "BjarneStroustrup.jpg";
+//     const fs::path file2 = resources_dir / "Book.pdf";
+
+//     const auto temp_root = fs::temp_directory_path();
+//     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+//     const fs::path work = temp_root / ("hamarc_test_append_" + std::to_string(now));
+//     const fs::path out_dir = work / "out";
+//     ASSERT_TRUE(fs::create_directories(out_dir));
+
+//     const fs::path archive = work / "archive.haf";
+//     const std::string hamarc = HAMARC_EXE_PATH;
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --create --file=" << QuotePath(archive)
+//             << " " << QuotePath(file1);
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --append --file=" << QuotePath(archive)
+//             << " " << QuotePath(file2);
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+//     }
+
+//     {
+//         const fs::path original_dir = fs::current_path();
+//         fs::current_path(out_dir);
+        
+//         std::ostringstream cmd;
+//         cmd << QuotePath(hamarc) << " --extract --file=" << QuotePath(fs::path("..") / archive.filename());
+//         ASSERT_EQ(std::system(cmd.str().c_str()), 0);
+        
+//         fs::current_path(original_dir);
+        
+//         const fs::path extr1 = out_dir / file1.filename();
+//         const fs::path extr2 = out_dir / file2.filename();
+        
+//         EXPECT_TRUE(fs::exists(extr1));
+//         EXPECT_TRUE(fs::exists(extr2));
+//         EXPECT_TRUE(FilesEqual(file1, extr1));
+//         EXPECT_TRUE(FilesEqual(file2, extr2));
+//     }
+// }
