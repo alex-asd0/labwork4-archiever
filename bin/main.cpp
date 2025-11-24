@@ -104,7 +104,6 @@ int main(int argc, char* argv[]) {
 	}
 
 	if (action.extract) {
-		
 		arch.Decode();
 	}
 	else if (action.list) {

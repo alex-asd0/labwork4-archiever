@@ -23,6 +23,9 @@ code_(code)
         file_.open(name, std::ios::binary | std::ios::in | std::ios::out);
         ReadMeta();
     }
+    if (!file_.is_open()) {
+        throw std::runtime_error("can't open file\n");
+    }
 }
 
 Archieve::~Archieve() {
@@ -33,10 +36,33 @@ void Archieve::AddFile(const std::string& file) {
     files_.push_back(file);
 }
 
-int ReadInt(std::fstream& file) {
-    int res = 0;
-    file.read(reinterpret_cast<char*>(&res), sizeof(res));
-    return res;
+template<typename T>
+void ReadNumber(std::fstream &file, T &val) {
+
+    using UnsignedT = std::make_unsigned_t<T>;
+
+    unsigned char buf[sizeof(UnsignedT)];
+    file.read(reinterpret_cast<char*>(buf), sizeof(buf));
+
+    UnsignedT res = 0;
+    for (std::size_t i = 0; i < sizeof(buf); ++i) {
+        res |= static_cast<UnsignedT>(buf[i]) << ((sizeof(buf) - 1 - i) * 8);
+    }
+    val = static_cast<T>(res);
+}
+
+template<typename T>
+void WriteNumber(std::fstream &file, T value) {
+
+    using UnsignedT = std::make_unsigned_t<T>;
+
+    UnsignedT u = static_cast<UnsignedT>(value);
+    unsigned char buf[sizeof(UnsignedT)];
+    for (std::size_t i = 0; i < sizeof(buf); ++i) {
+        buf[i] = static_cast<unsigned char>((u >> ((sizeof(buf) - 1 - i) * 8)) & 0xFF);
+    }
+
+    file.write(reinterpret_cast<char*>(buf), sizeof(buf));
 }
 
 void Archieve::ReadMeta() {
@@ -45,24 +71,19 @@ void Archieve::ReadMeta() {
 }
 
 void Archieve::FindCode() {
-    code_ = ReadInt(file_);
+    ReadNumber(file_, code_);
 }
 
 void Archieve::FindFilesNumber() {
-    files_number_ = ReadInt(file_);
-}
-
-
-void WriteInt(std::fstream& file, int val) {
-    file.write(reinterpret_cast<char*>(&val), sizeof(val));
+    ReadNumber(file_, files_number_);
 }
 
 void Archieve::WriteMetaData() {
     file_.close();
     file_.open(name_, std::ios::binary | std::ios::out | std::ios::in);
 
-    WriteInt(file_, code_);
-    WriteInt(file_, files_number_);
+    WriteNumber(file_, code_);
+    WriteNumber(file_, files_number_);
 }
 
 long long GetFileSize(const std::string& name) {
@@ -73,7 +94,6 @@ long long GetFileSize(const std::string& name) {
     return res;
 }
 
-// meta data: filename, filesize - 264 + 8 bytes
 void Archieve::WriteFileMeta(const std::string& filename) {
     const std::string name = std::filesystem::path(filename).filename().string();
     file_.write(name.c_str(), name.size());
@@ -81,9 +101,8 @@ void Archieve::WriteFileMeta(const std::string& filename) {
     std::vector<char> padding(kMaxFilenameLength - name.size(), 0);
     file_.write(padding.data(), padding.size());
     
-    // computing file size - not encoded file size in bits
     long long file_size = GetFileSize(filename) * 8;
-    file_.write(reinterpret_cast<char*>(&file_size), sizeof(file_size));
+    WriteNumber(file_, file_size);
 }
 
 void Archieve::EncodeFile(const std::string& filename) {
@@ -127,12 +146,6 @@ void Archieve::Encode() {
     for (int file_index = 0; file_index < files_.size(); ++file_index) {
         EncodeFile(files_[file_index]);
     }
-}
-
-long long ReadLl(std::fstream& stream) {
-    long long res = 0;
-    stream.read(reinterpret_cast<char*>(&res), sizeof(res));
-    return res;
 }
 
 
@@ -187,7 +200,6 @@ size_t Archieve::GetEncodedFileSize(size_t file_size) const{
     return res * (1 << code_) >> 3;
 }
 
-// все записано блоками 2^code => buff всегда будет заполнен
 void Archieve::Decode() {
     const size_t data_bits = (1 << code_) - code_ - 1;
 
@@ -196,7 +208,8 @@ void Archieve::Decode() {
         file_.read(filename.data(), kMaxFilenameLength);
         filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
 
-        long long file_size = ReadLl(file_);
+        long long file_size = 0;
+        ReadNumber(file_, file_size);
 
         if (
             std::find(files_.begin(), files_.end(), filename) != files_.end()
@@ -217,10 +230,11 @@ std::vector<std::string> Archieve::GetFilesList() {
     for (int i = 0; i < files_number_; ++i) {
         std::string filename(kMaxFilenameLength, '\0');
         file_.read(filename.data(), kMaxFilenameLength);
-        // filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
+
         files[i] = filename;
 
-        long long size = ReadLl(file_);
+        long long size = 0;
+        ReadNumber(file_, size);
         long long pos = file_.tellg();
         file_.seekg(pos + GetEncodedFileSize(size));
     }
@@ -229,7 +243,7 @@ std::vector<std::string> Archieve::GetFilesList() {
 
 void Archieve::Delete() {
     std::fstream temp("temp", std::ios::binary | std::ios::out);
-    WriteInt(temp, code_);
+    WriteNumber(temp, code_);
     temp.seekp(kArchiveMetaSize);
     int new_files_number = files_number_;
 
@@ -238,7 +252,8 @@ void Archieve::Delete() {
         file_.read(filename.data(), kMaxFilenameLength);
         filename.resize(strnlen(filename.c_str(), kMaxFilenameLength));
 
-        long long size = ReadLl(file_);
+        long long size = 0;
+        ReadNumber(file_, size);
         long long pos = file_.tellg();
         long long shift = GetEncodedFileSize(size);
 
@@ -251,7 +266,7 @@ void Archieve::Delete() {
             std::string padding((kMaxFilenameLength - filename.size()), '\0');
             temp.write(padding.data(), padding.size());
 
-            temp.write(reinterpret_cast<char*>(&size), sizeof(size));
+            WriteNumber(file_, size);
 
             std::vector<char> buff(1 << 20, 0);
             while (shift > 0) {
@@ -265,7 +280,7 @@ void Archieve::Delete() {
         }
     }
     temp.seekp(4);
-    WriteInt(temp, new_files_number);
+    WriteNumber(temp, new_files_number);
 
     temp.close();
     file_.close();
