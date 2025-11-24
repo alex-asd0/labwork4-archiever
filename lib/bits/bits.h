@@ -15,22 +15,22 @@ private:
     size_t filled_ = 0;
     int code_;
 
-    long long GetByteIndex(long long ind) const;
+    long long GetByteIndex(long long ind) const noexcept;
 
-    int GetBitIndexInByte(long long ind) const;
+    int GetBitIndexInByte(long long ind) const noexcept;
 
 public:
     Bits(char* buff, size_t size_bytes, int code=0);
 
     Bits(size_t size_bits);
 
-    int GetBit(long long index) const;
+    int GetBit(long long index) const noexcept;
 
-    void SetBit(long long index, bool val);
+    void SetBit(long long index, bool val) noexcept;
 
     void ChangeBit(long long index);
 
-    void Add(bool val);
+    void Add(bool val) noexcept;
 
     std::vector<char> GetAllFilled();
 

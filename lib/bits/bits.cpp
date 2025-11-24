@@ -7,19 +7,19 @@
 #include "bits.h"
 
 namespace bits{
-long long Bits::GetByteIndex(long long ind) const {
-    if (ind >= size_bits_) {
-        std::cerr << "get byte index " << "try " << ind << ", ind >= size_bits " << size_bits_ << "\n";
-        throw;
-    }
+long long Bits::GetByteIndex(long long ind) const noexcept {
+    // if (ind >= size_bits_) {
+    //     std::cerr << "get byte index " << "try " << ind << ", ind >= size_bits " << size_bits_ << "\n";
+    //     throw;
+    // }
     return size_bytes_ - ind / 8 - 1;
 }
 
-int Bits::GetBitIndexInByte(long long ind) const {
-    if (ind >= size_bits_) {
-        std::cerr << "get bit index in byte, ind >= size_bits\n";
-        throw;
-    }
+int Bits::GetBitIndexInByte(long long ind) const noexcept {
+    // if (ind >= size_bits_) {
+    //     std::cerr << "get bit index in byte, ind >= size_bits\n";
+    //     throw;
+    // }
     return ind % 8;
 }
 
@@ -42,11 +42,11 @@ Bits::Bits(size_t size_bits)
     buff_ = std::vector<char>(size_bytes_, 0);
 }
 
-int Bits::GetBit(long long index) const {
+int Bits::GetBit(long long index) const noexcept {
     return (buff_[GetByteIndex(index)] >> GetBitIndexInByte(index)) & 1;
 }
 
-void Bits::SetBit(long long index, bool val) {
+void Bits::SetBit(long long index, bool val) noexcept {
     long long byte_ind = GetByteIndex(index);
     int bit_ind = GetBitIndexInByte(index);
 
@@ -61,7 +61,7 @@ void Bits::ChangeBit(long long index) {
     SetBit(index, ~GetBit(index));
 }
 
-void Bits::Add(bool val) {
+void Bits::Add(bool val) noexcept{
     SetBit(filled_++, val);
 }
 
@@ -153,8 +153,8 @@ void Bits::ComputeControls(size_t code) {
         --current_pow;
         int bit = 0;
 
-        for (int j = new_bit_ind + 1; j < GetSizeBit(); ++j) {
-            if ((j >> current_pow) & 1) {
+        for (int j = new_bit_ind; j < GetSizeBit(); j += 2 * (1 << current_pow)) {
+            for (int i = j; i < GetSizeBit() && i < j + (1 << current_pow); ++i) {
                 bit ^= GetBit(j);
             }
         }
@@ -196,7 +196,8 @@ Bits Bits::ComputeSyndrome(size_t code) {
             size_t bit_ind = control_ind; bit_ind < GetSizeBit(); 
             bit_ind += (1 << (power + 1))
         ) {
-            for (long long bitbit = bit_ind; bitbit < std::min(bit_ind + (1 << power), GetSizeBit()); ++bitbit) {
+            for (long long bitbit = bit_ind; 
+                bitbit < std::min(bit_ind + (1 << power), GetSizeBit()); ++bitbit) {
                 if (bitbit == control_ind) {
                     continue;
                 }

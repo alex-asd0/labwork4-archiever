@@ -128,3 +128,7 @@ TEST(HamArcCLI, CreateAndExtractAndCompare) {
 	EXPECT_TRUE(FilesEqual(file1, extr1));
 	EXPECT_TRUE(FilesEqual(file2, extr2));
 }
+
+TEST(HamArcCLI, CreateDelete) {
+	
+}

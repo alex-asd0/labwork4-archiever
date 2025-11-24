@@ -65,6 +65,7 @@ int main(int argc, char* argv[]) {
 
 	parser.AddArgument(&file, "files", nargparse::kNargsZeroOrMore);
 
+	parser.AddHelp();
 	if (!parser.Parse(argc, argv)) {
 		std::cerr << "incorrect parameters\n";
 		return 1;
