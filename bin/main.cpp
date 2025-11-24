@@ -8,6 +8,7 @@
 
 
 const std::string kExtension(".haf");
+const size_t kMaxFilenameLength = 2000;
 
 bool CheckFileExtension(const char* const& file) {
 	int len = std::strlen(file);
@@ -41,12 +42,12 @@ bool ValidateCode(const int& code) {
 }
 
 int main(int argc, char* argv[]) {
-	nargparse::ArgumentParser parser("parser", 500);
+	nargparse::ArgumentParser parser("parser", kMaxFilenameLength);
 	Action action;
 	int code = 3;
 	
-	char archieve[253];
-	char file[253];
+	char archieve[kMaxFilenameLength];
+	char file[kMaxFilenameLength];
 
 	parser.AddFlag("-c", "--create", &action.create);
 	parser.AddArgument("-f", "--file", &archieve, "file", 
@@ -65,13 +66,14 @@ int main(int argc, char* argv[]) {
 
 	parser.AddArgument(&file, "files", nargparse::kNargsZeroOrMore);
 
+	parser.AddHelp();
 	if (!parser.Parse(argc, argv)) {
 		std::cerr << "incorrect parameters\n";
 		return 1;
 	}
 	std::vector<std::string> files;
 	for (int i = 0; i < parser.GetRepeatedCount("files"); ++i) {
-		char filename[501];
+		char filename[kMaxFilenameLength];
 		parser.GetRepeated("files", i, &filename);
 		files.push_back(std::string(filename));
 	}
